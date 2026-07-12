@@ -1,0 +1,47 @@
+[
+  {
+    "id": "weight-loss",
+    "title": "Weight Loss",
+    "description": "High-energy circuits to burn calories and improve stamina.",
+    "duration": "45 min",
+    "difficulty": "Intermediate",
+    "accent": "#2563EB",
+    "exercises": ["Jump Squats", "Mountain Climbers", "Burpees", "Lunges", "Plank"]
+  },
+  {
+    "id": "muscle-gain",
+    "title": "Muscle Gain",
+    "description": "Structured strength blocks focused on hypertrophy and control.",
+    "duration": "60 min",
+    "difficulty": "Advanced",
+    "accent": "#06B6D4",
+    "exercises": ["Bench Press", "Deadlift", "Rows", "Shoulder Press", "Curls"]
+  },
+  {
+    "id": "strength",
+    "title": "Strength",
+    "description": "Progressive overload sessions for full-body power.",
+    "duration": "50 min",
+    "difficulty": "Intermediate",
+    "accent": "#22C55E",
+    "exercises": ["Squats", "Deadlift", "Push Press", "Pull-Ups", "Farmer Carry"]
+  },
+  {
+    "id": "cardio",
+    "title": "Cardio",
+    "description": "Heart-rate-boosting workouts with interval pacing.",
+    "duration": "35 min",
+    "difficulty": "Beginner",
+    "accent": "#F97316",
+    "exercises": ["Treadmill", "Cycling", "Rowing", "Jump Rope", "Sprint Finishers"]
+  },
+  {
+    "id": "yoga",
+    "title": "Yoga",
+    "description": "Mobility, flexibility, and mindfulness flow sessions.",
+    "duration": "40 min",
+    "difficulty": "Beginner",
+    "accent": "#8B5CF6",
+    "exercises": ["Sun Salutation", "Warrior Flow", "Chair Pose", "Bridge", "Breathwork"]
+  }
+]

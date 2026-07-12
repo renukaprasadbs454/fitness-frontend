@@ -1,0 +1,15 @@
+{
+  "greetingName": "Bobby",
+  "stats": {
+    "steps": "7,245",
+    "calories": "1,950",
+    "weight": "88kg",
+    "bmi": "29.4"
+  },
+  "activities": [
+    "Completed lower body workout",
+    "Logged breakfast: 420 kcal",
+    "Hit hydration goal: 2.5L",
+    "Booked session with Rahul Sharma"
+  ]
+}
