@@ -1,0 +1,68 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { colors } from "@/theme/colors";
+import { MainTabParamList, RootStackParamList } from "@/types/navigation";
+import { SplashScreen } from "@/screens/SplashScreen";
+import { OnboardingScreen } from "@/screens/OnboardingScreen";
+import { DashboardScreen } from "@/screens/DashboardScreen";
+import { WorkoutsScreen } from "@/screens/WorkoutsScreen";
+import { ChatScreen } from "@/screens/ChatScreen";
+import { AppointmentsScreen } from "@/screens/AppointmentsScreen";
+import { ProfileScreen } from "@/screens/ProfileScreen";
+import { WorkoutDetailsScreen } from "@/screens/WorkoutDetailsScreen";
+import { BMICalculatorScreen } from "@/screens/BMICalculatorScreen";
+import { CalorieCalculatorScreen } from "@/screens/CalorieCalculatorScreen";
+import { ProgressTrackerScreen } from "@/screens/ProgressTrackerScreen";
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tabs = createBottomTabNavigator<MainTabParamList>();
+
+function MainTabs() {
+  return (
+    <Tabs.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: "#94A3B8",
+        tabBarStyle: {
+          height: 72,
+          paddingTop: 8,
+          paddingBottom: 12,
+          borderTopWidth: 0,
+          backgroundColor: "#FFFFFF"
+        },
+        tabBarIcon: ({ color, size }) => {
+          const icons: Record<keyof MainTabParamList, keyof typeof MaterialCommunityIcons.glyphMap> = {
+            Home: "home-variant",
+            Workouts: "dumbbell",
+            Chat: "chat-processing",
+            Appointments: "calendar-month",
+            Profile: "account-circle"
+          };
+          return <MaterialCommunityIcons name={icons[route.name]} size={size} color={color} />;
+        }
+      })}
+    >
+      <Tabs.Screen name="Home" component={DashboardScreen} />
+      <Tabs.Screen name="Workouts" component={WorkoutsScreen} />
+      <Tabs.Screen name="Chat" component={ChatScreen} />
+      <Tabs.Screen name="Appointments" component={AppointmentsScreen} />
+      <Tabs.Screen name="Profile" component={ProfileScreen} />
+    </Tabs.Navigator>
+  );
+}
+
+export function AppNavigator() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Splash" component={SplashScreen} />
+      <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+      <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen name="BMICalculator" component={BMICalculatorScreen} />
+      <Stack.Screen name="CalorieCalculator" component={CalorieCalculatorScreen} />
+      <Stack.Screen name="ProgressTracker" component={ProgressTrackerScreen} />
+      <Stack.Screen name="WorkoutDetails" component={WorkoutDetailsScreen} />
+    </Stack.Navigator>
+  );
+}

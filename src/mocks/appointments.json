@@ -1,0 +1,5 @@
+[
+  { "id": "a1", "title": "HIIT Conditioning", "coach": "Rahul Sharma", "date": "Today, 6:30 PM", "status": "Upcoming" },
+  { "id": "a2", "title": "Nutrition Review", "coach": "Rahul Sharma", "date": "Thu, 8:00 AM", "status": "Upcoming" },
+  { "id": "a3", "title": "Mobility Check-in", "coach": "Rahul Sharma", "date": "Last Monday", "status": "Completed" }
+]
