@@ -1,7 +1,13 @@
+import { NavigatorScreenParams } from "@react-navigation/native";
+
 export type RootStackParamList = {
   Splash: undefined;
   Onboarding: undefined;
-  MainTabs: undefined;
+  Login: undefined;
+  Register: undefined;
+  ForgotPassword: undefined;
+  OtpVerification: { email: string };
+  MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   BMICalculator: undefined;
   CalorieCalculator: undefined;
   ProgressTracker: undefined;

@@ -1,12 +1,21 @@
 import { ScrollView, Text, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ProfileCard } from "@/components/ProfileCard";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
+import { RootStackParamList } from "@/types/navigation";
+import { useAppStore } from "@/store/appStore";
 
 const achievements = ["30-day consistency streak", "4kg weight loss", "12 completed coach sessions"];
 const settings = ["Notifications", "Privacy", "Payment Methods", "Help Center"];
 
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
 export function ProfileScreen() {
+  const navigation = useNavigation<Nav>();
+  const logout = useAppStore((state) => state.logout);
+
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
       <Text className="mb-6 text-3xl font-bold tracking-tight text-text">Profile</Text>
@@ -38,7 +47,16 @@ export function ProfileScreen() {
         </View>
       ))}
 
-      <PrimaryButton title="Logout" />
+      <PrimaryButton
+        title="Logout"
+        onPress={() => {
+          logout();
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "Login" }]
+          });
+        }}
+      />
     </ScrollView>
   );
 }

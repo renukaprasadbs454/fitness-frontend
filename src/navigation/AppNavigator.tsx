@@ -5,6 +5,10 @@ import { colors } from "@/theme/colors";
 import { MainTabParamList, RootStackParamList } from "@/types/navigation";
 import { SplashScreen } from "@/screens/SplashScreen";
 import { OnboardingScreen } from "@/screens/OnboardingScreen";
+import { LoginScreen } from "@/screens/LoginScreen";
+import { RegisterScreen } from "@/screens/RegisterScreen";
+import { ForgotPasswordScreen } from "@/screens/ForgotPasswordScreen";
+import { OtpVerificationScreen } from "@/screens/OtpVerificationScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { WorkoutsScreen } from "@/screens/WorkoutsScreen";
 import { ChatScreen } from "@/screens/ChatScreen";
@@ -55,9 +59,13 @@ function MainTabs() {
 
 export function AppNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Register" component={RegisterScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen name="OtpVerification" component={OtpVerificationScreen} />
       <Stack.Screen name="MainTabs" component={MainTabs} />
       <Stack.Screen name="BMICalculator" component={BMICalculatorScreen} />
       <Stack.Screen name="CalorieCalculator" component={CalorieCalculatorScreen} />
