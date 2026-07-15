@@ -27,7 +27,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   };
 
   return (
-    <AuthScreenLayout title="Reset Password" subtitle="We'll simulate sending a reset link so you can keep moving through the app flow.">
+    <AuthScreenLayout title="Reset Password" subtitle="We'll simulate sending an OTP so you can keep moving through the app flow.">
       <InputField
         label="Email"
         placeholder="Enter your email"
@@ -44,7 +44,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
         textContentType="emailAddress"
         errorMessage={emailError}
       />
-      <PrimaryButton title="Send Reset Link" onPress={handleReset} />
+      <PrimaryButton title="Send OTP" onPress={handleReset} />
       <Pressable onPress={() => navigation.navigate("Login")} className="mt-5 self-center">
         <Text className="text-sm font-semibold text-primary">Back to Login</Text>
       </Pressable>

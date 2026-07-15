@@ -9,6 +9,7 @@ import { RootStackParamList, MainTabParamList } from "@/types/navigation";
 import { StatCard } from "@/components/StatCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { gradients } from "@/theme/gradients";
+import { useAppStore } from "@/store/appStore";
 
 type Nav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, "Home">,
@@ -17,6 +18,7 @@ type Nav = CompositeNavigationProp<
 
 export function DashboardScreen() {
   const navigation = useNavigation<Nav>();
+  const profileName = useAppStore((state) => state.profile.name);
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
@@ -24,7 +26,7 @@ export function DashboardScreen() {
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-4">
             <Text className="text-sm font-medium text-sky-100">Good Morning</Text>
-            <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{dashboard.greetingName} 👋</Text>
+            <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{profileName} 👋</Text>
             <Text className="mt-3 text-sm leading-6 text-sky-100">Transform Your Fitness Journey with one focused session, one clean meal, and one better habit today.</Text>
           </View>
           <View className="h-20 w-20 items-center justify-center rounded-full border-4 border-white/20">

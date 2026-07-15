@@ -6,6 +6,7 @@ import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
+import { MIN_PASSWORD_LENGTH } from "@/constants/auth";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
 
@@ -27,8 +28,8 @@ export function LoginScreen({ navigation }: Props) {
 
     if (!password.trim()) {
       nextErrors.password = "Password is required.";
-    } else if (password.length < 6) {
-      nextErrors.password = "Password must be at least 6 characters.";
+    } else if (password.length < MIN_PASSWORD_LENGTH) {
+      nextErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
     }
 
     setErrors(nextErrors);
@@ -39,7 +40,14 @@ export function LoginScreen({ navigation }: Props) {
 
     setIsSubmitting(true);
     setTimeout(() => {
-      login();
+      const isValid = login(email, password);
+
+      if (!isValid) {
+        setErrors({ password: "Incorrect email or password." });
+        setIsSubmitting(false);
+        return;
+      }
+
       navigation.reset({
         index: 0,
         routes: [{ name: "MainTabs", params: { screen: "Home" } }]

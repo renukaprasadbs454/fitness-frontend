@@ -23,7 +23,7 @@ export function OtpVerificationScreen({ navigation, route }: Props) {
       return;
     }
 
-    navigation.replace("Login");
+    navigation.navigate("ResetPassword", { email: route.params.email });
   };
 
   return (

@@ -9,6 +9,8 @@ import { LoginScreen } from "@/screens/LoginScreen";
 import { RegisterScreen } from "@/screens/RegisterScreen";
 import { ForgotPasswordScreen } from "@/screens/ForgotPasswordScreen";
 import { OtpVerificationScreen } from "@/screens/OtpVerificationScreen";
+import { ResetPasswordScreen } from "@/screens/ResetPasswordScreen";
+import { EditProfileScreen } from "@/screens/EditProfileScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { WorkoutsScreen } from "@/screens/WorkoutsScreen";
 import { ChatScreen } from "@/screens/ChatScreen";
@@ -66,6 +68,8 @@ export function AppNavigator() {
       <Stack.Screen name="Register" component={RegisterScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <Stack.Screen name="OtpVerification" component={OtpVerificationScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="MainTabs" component={MainTabs} />
       <Stack.Screen name="BMICalculator" component={BMICalculatorScreen} />
       <Stack.Screen name="CalorieCalculator" component={CalorieCalculatorScreen} />

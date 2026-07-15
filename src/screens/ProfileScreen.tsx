@@ -15,11 +15,18 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const logout = useAppStore((state) => state.logout);
+  const profile = useAppStore((state) => state.profile);
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
       <Text className="mb-6 text-3xl font-bold tracking-tight text-text">Profile</Text>
-      <ProfileCard name="Bobby Mathews" goal="Fat loss and strength building" weight="88kg" height="173cm" />
+      <ProfileCard
+        name={profile.name}
+        goal={profile.goalSummary}
+        weight={profile.weight}
+        height={profile.height}
+        onEdit={() => navigation.navigate("EditProfile")}
+      />
 
       <SectionHeader title="Progress Statistics" />
       <View className="mb-3 flex-row">
