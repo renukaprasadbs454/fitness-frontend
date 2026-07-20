@@ -14,6 +14,8 @@ export type RootStackParamList = {
   CalorieCalculator: undefined;
   ProgressTracker: undefined;
   WorkoutDetails: { workoutId: string };
+  Booking: undefined;
+  GoogleCalendarPreview: undefined;
 };
 
 export type MainTabParamList = {

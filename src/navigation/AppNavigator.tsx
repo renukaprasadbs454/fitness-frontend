@@ -20,6 +20,8 @@ import { WorkoutDetailsScreen } from "@/screens/WorkoutDetailsScreen";
 import { BMICalculatorScreen } from "@/screens/BMICalculatorScreen";
 import { CalorieCalculatorScreen } from "@/screens/CalorieCalculatorScreen";
 import { ProgressTrackerScreen } from "@/screens/ProgressTrackerScreen";
+import { BookingScreen } from "@/screens/BookingScreen";
+import { GoogleCalendarPreview } from "@/screens/GoogleCalendarPreview";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
@@ -71,6 +73,8 @@ export function AppNavigator() {
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen name="Booking" component={BookingScreen} />
+      <Stack.Screen name="GoogleCalendarPreview" component={GoogleCalendarPreview} />
       <Stack.Screen name="BMICalculator" component={BMICalculatorScreen} />
       <Stack.Screen name="CalorieCalculator" component={CalorieCalculatorScreen} />
       <Stack.Screen name="ProgressTracker" component={ProgressTrackerScreen} />
