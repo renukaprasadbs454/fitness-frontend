@@ -25,6 +25,7 @@ export function ProfileScreen() {
         goal={profile.goalSummary}
         weight={profile.weight}
         height={profile.height}
+        profileImageUri={profile.profileImageUri}
         onEdit={() => navigation.navigate("EditProfile")}
       />
 

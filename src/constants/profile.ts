@@ -10,6 +10,13 @@ export const FITNESS_GOAL_OPTIONS = [
   "Maintain Weight"
 ] as const;
 
+export const GENDER_OPTIONS = [
+  "Male",
+  "Female",
+  "Other",
+  "Prefer not to say"
+] as const;
+
 export function buildGoalSummary(fitnessGoals: string[]) {
   if (fitnessGoals.length === 0) {
     return "Set your fitness goals";

@@ -3,10 +3,26 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import progress from "@/mocks/progress.json";
 import { ChartCard } from "@/components/ChartCard";
 import { SectionHeader } from "@/components/SectionHeader";
+import { TransformationPhotoCard } from "@/components/TransformationPhotoCard";
 import { colors } from "@/theme/colors";
 import { BackButton } from "@/components/BackButton";
+import { useAppStore } from "@/store/appStore";
+import { pickImageFromLibrary } from "@/utils/imagePicker";
 
 export function ProgressTrackerScreen() {
+  const transformationPhotos = useAppStore((state) => state.transformationPhotos);
+  const updateTransformationPhoto = useAppStore((state) => state.updateTransformationPhoto);
+
+  const handlePickPhoto = async (angle: "front" | "back" | "left" | "right") => {
+    const uri = await pickImageFromLibrary();
+
+    if (!uri) {
+      return;
+    }
+
+    updateTransformationPhoto(angle, uri);
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
@@ -23,10 +39,12 @@ export function ProgressTrackerScreen() {
           </View>
         ))}
 
-        <SectionHeader title="Transformation Photos" subtitle="Mock comparison gallery" />
-        <View className="mb-6 flex-row justify-between">
-          <View className="h-40 w-[48%] rounded-[28px] bg-slate-200 shadow-soft shadow-slate-900/5" />
-          <View className="h-40 w-[48%] rounded-[28px] bg-sky-100 shadow-soft shadow-slate-900/5" />
+        <SectionHeader title="Transformation Photos" subtitle="Consistent progress capture from every angle" />
+        <View className="mb-6 flex-row flex-wrap justify-between">
+          <TransformationPhotoCard title="Front" angle="front" imageUri={transformationPhotos.front} onPress={() => handlePickPhoto("front")} />
+          <TransformationPhotoCard title="Left Side" angle="left" imageUri={transformationPhotos.left} onPress={() => handlePickPhoto("left")} />
+          <TransformationPhotoCard title="Right Side" angle="right" imageUri={transformationPhotos.right} onPress={() => handlePickPhoto("right")} />
+          <TransformationPhotoCard title="Back" angle="back" imageUri={transformationPhotos.back} onPress={() => handlePickPhoto("back")} />
         </View>
 
         <SectionHeader title="Weekly Analytics" />
