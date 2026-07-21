@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CompositeNavigationProp, useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -24,6 +24,13 @@ export function DashboardScreen() {
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
+      <View className="mb-5 items-center justify-center">
+        <Image
+          source={require("../../assets/images/fitnerve-full.png")}
+          resizeMode="contain"
+          style={{ width: 260, height: 60 }}
+        />
+      </View>
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-4">
