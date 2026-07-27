@@ -6,8 +6,7 @@ export type RootStackParamList = {
   Login: undefined;
   Register: undefined;
   ForgotPassword: undefined;
-  OtpVerification: { email: string };
-  ResetPassword: { email: string };
+  ResetPassword: { token: string };
   EditProfile: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   BMICalculator: undefined;

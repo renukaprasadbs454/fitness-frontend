@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
@@ -7,11 +7,13 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
 import { MIN_PASSWORD_LENGTH } from "@/constants/auth";
 import { useAppStore } from "@/store/appStore";
+import { getAuthErrorFieldErrors, getAuthErrorMessage, isAuthError } from "@/services/auth.service";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Register">;
 
 type RegisterErrors = {
   name?: string;
+  phone?: string;
   email?: string;
   password?: string;
   confirmPassword?: string;
@@ -20,16 +22,25 @@ type RegisterErrors = {
 export function RegisterScreen({ navigation }: Props) {
   const registerAccount = useAppStore((state) => state.registerAccount);
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<RegisterErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string>();
 
-  const handleCreateAccount = () => {
+  const handleCreateAccount = async () => {
     const nextErrors: RegisterErrors = {};
 
     if (!name.trim()) {
       nextErrors.name = "Name is required.";
+    }
+
+    if (!phone.trim()) {
+      nextErrors.phone = "Phone number is required.";
+    } else if (!/^\+?[0-9]{10,15}$/.test(phone.replace(/\s+/g, ""))) {
+      nextErrors.phone = "Enter a valid phone number.";
     }
 
     if (!email.trim()) {
@@ -51,15 +62,50 @@ export function RegisterScreen({ navigation }: Props) {
     }
 
     setErrors(nextErrors);
+    setFormError(undefined);
 
     if (Object.keys(nextErrors).length === 0) {
-      registerAccount({ name, email, password });
-      navigation.replace("Login");
+      setIsSubmitting(true);
+
+      try {
+        const result = await registerAccount({ fullName: name, email, phone, password, role: "USER" });
+
+        if (result.session) {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "MainTabs", params: { screen: "Home" } }]
+          });
+        } else {
+          navigation.reset({ index: 0, routes: [{ name: "Login" }] });
+        }
+      } catch (error) {
+        const fieldErrors = getAuthErrorFieldErrors(error);
+
+        if (fieldErrors?.name) {
+          setErrors((current) => ({ ...current, name: fieldErrors.name }));
+        }
+
+        if (fieldErrors?.email) {
+          setErrors((current) => ({ ...current, email: fieldErrors.email }));
+        }
+
+        if (fieldErrors?.password) {
+          setErrors((current) => ({ ...current, password: fieldErrors.password }));
+        }
+
+        if (fieldErrors?.confirmPassword) {
+          setErrors((current) => ({ ...current, confirmPassword: fieldErrors.confirmPassword }));
+        }
+
+        setFormError(isAuthError(error) ? error.message : getAuthErrorMessage(error, "Unable to create your account."));
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
   return (
-    <AuthScreenLayout title="Create Account" subtitle="Set up a mock account to explore the premium coaching experience and app flow.">
+    <AuthScreenLayout title="Create Account" subtitle="Set up your account to continue into the premium coaching experience.">
       <InputField
         label="Name"
         placeholder="Enter your full name"
@@ -72,6 +118,22 @@ export function RegisterScreen({ navigation }: Props) {
         }}
         autoCapitalize="words"
         errorMessage={errors.name}
+      />
+      <InputField
+        label="Phone"
+        placeholder="Enter your phone number"
+        value={phone}
+        onChangeText={(text) => {
+          setPhone(text);
+          if (errors.phone) {
+            setErrors((current) => ({ ...current, phone: undefined }));
+          }
+        }}
+        keyboardType="phone-pad"
+        autoCapitalize="none"
+        autoCorrect={false}
+        textContentType="telephoneNumber"
+        errorMessage={errors.phone}
       />
       <InputField
         label="Email"
@@ -119,7 +181,8 @@ export function RegisterScreen({ navigation }: Props) {
         textContentType="password"
         errorMessage={errors.confirmPassword}
       />
-      <PrimaryButton title="Create Account" onPress={handleCreateAccount} />
+      {formError ? <View className="mb-4 rounded-[20px] bg-orange-50 px-4 py-3"><Text className="text-sm text-orange-600">{formError}</Text></View> : null}
+      <PrimaryButton title="Create Account" onPress={handleCreateAccount} loading={isSubmitting} />
       <Pressable onPress={() => navigation.navigate("Login")} className="mt-5 self-center">
         <Text className="text-sm text-muted">
           Already have an account? <Text className="font-semibold text-primary">Login</Text>

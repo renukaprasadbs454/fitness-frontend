@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, Text } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
@@ -8,6 +8,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { MIN_PASSWORD_LENGTH } from "@/constants/auth";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
+import { getAuthErrorMessage, isAuthError } from "@/services/auth.service";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ResetPassword">;
 
@@ -23,8 +24,10 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<ResetErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string>();
 
-  const handleResetPassword = () => {
+  const handleResetPassword = async () => {
     const nextErrors: ResetErrors = {};
 
     if (!password.trim()) {
@@ -42,23 +45,44 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
     }
 
     setErrors(nextErrors);
+    setFormError(undefined);
 
     if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
-    resetPassword(route.params.email, password);
-    Alert.alert("Success", "Password reset successfully.");
-    navigation.reset({
-      index: 0,
-      routes: [{ name: "Login" }]
-    });
+    setIsSubmitting(true);
+
+    try {
+      const result = await resetPassword({
+        token: route.params.token,
+        newPassword: password
+      });
+
+      if (result.session) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "MainTabs", params: { screen: "Home" } }]
+        });
+        return;
+      }
+
+      Alert.alert("Success", "Password reset successfully.");
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }]
+      });
+    } catch (error) {
+      setFormError(isAuthError(error) ? error.message : getAuthErrorMessage(error, "Unable to reset your password."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <AuthScreenLayout
       title="Reset Password"
-      subtitle={`Create a new password for ${route.params.email} using the same secure flow and existing account styling.`}
+      subtitle="Create a new password using the reset link from your email."
     >
       <InputField
         label="New Password"
@@ -100,9 +124,10 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
           </Pressable>
         }
       />
-      <PrimaryButton title="Reset Password" onPress={handleResetPassword} />
-      <Pressable onPress={() => navigation.goBack()} className="mt-5 self-center">
-        <Text className="text-sm font-semibold text-primary">Back to OTP Verification</Text>
+      {formError ? <View className="mb-4 rounded-[20px] bg-orange-50 px-4 py-3"><Text className="text-sm text-orange-600">{formError}</Text></View> : null}
+      <PrimaryButton title="Reset Password" onPress={handleResetPassword} loading={isSubmitting} />
+      <Pressable onPress={() => navigation.navigate("Login")} className="mt-5 self-center">
+        <Text className="text-sm font-semibold text-primary">Back to Login</Text>
       </Pressable>
     </AuthScreenLayout>
   );

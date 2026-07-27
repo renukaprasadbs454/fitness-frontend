@@ -1,6 +1,7 @@
 import { ScrollView, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useState } from "react";
 import { ProfileCard } from "@/components/ProfileCard";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -16,6 +17,7 @@ export function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const logout = useAppStore((state) => state.logout);
   const profile = useAppStore((state) => state.profile);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
@@ -57,12 +59,19 @@ export function ProfileScreen() {
 
       <PrimaryButton
         title="Logout"
-        onPress={() => {
-          logout();
-          navigation.reset({
-            index: 0,
-            routes: [{ name: "Login" }]
-          });
+        loading={isSigningOut}
+        onPress={async () => {
+          setIsSigningOut(true);
+
+          try {
+            await logout();
+            navigation.reset({
+              index: 0,
+              routes: [{ name: "Login" }]
+            });
+          } finally {
+            setIsSigningOut(false);
+          }
         }}
       />
     </ScrollView>

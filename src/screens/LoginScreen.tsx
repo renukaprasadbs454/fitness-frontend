@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
@@ -7,6 +7,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
 import { MIN_PASSWORD_LENGTH } from "@/constants/auth";
+import { getAuthErrorFieldErrors, getAuthErrorMessage, isAuthError } from "@/services/auth.service";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
 
@@ -16,8 +17,9 @@ export function LoginScreen({ navigation }: Props) {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string>();
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     const nextErrors: { email?: string; password?: string } = {};
 
     if (!email.trim()) {
@@ -33,26 +35,35 @@ export function LoginScreen({ navigation }: Props) {
     }
 
     setErrors(nextErrors);
+    setFormError(undefined);
 
     if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const isValid = login(email, password);
-
-      if (!isValid) {
-        setErrors({ password: "Incorrect email or password." });
-        setIsSubmitting(false);
-        return;
-      }
+    try {
+      await login(email, password);
 
       navigation.reset({
         index: 0,
         routes: [{ name: "MainTabs", params: { screen: "Home" } }]
       });
-    }, 450);
+    } catch (error) {
+      const fieldErrors = getAuthErrorFieldErrors(error);
+
+      if (fieldErrors?.email) {
+        setErrors((current) => ({ ...current, email: fieldErrors.email }));
+      }
+
+      if (fieldErrors?.password) {
+        setErrors((current) => ({ ...current, password: fieldErrors.password }));
+      }
+
+      setFormError(isAuthError(error) ? error.message : getAuthErrorMessage(error, "Incorrect email or password."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -91,6 +102,7 @@ export function LoginScreen({ navigation }: Props) {
       <Pressable onPress={() => navigation.navigate("ForgotPassword")} className="mb-5 self-end">
         <Text className="text-sm font-semibold text-primary">Forgot Password</Text>
       </Pressable>
+      {formError ? <View className="mb-4 rounded-[20px] bg-orange-50 px-4 py-3"><Text className="text-sm text-orange-600">{formError}</Text></View> : null}
       <PrimaryButton title="Login" onPress={handleLogin} loading={isSubmitting} />
       <Pressable onPress={() => navigation.navigate("Register")} className="mt-5 self-center">
         <Text className="text-sm text-muted">

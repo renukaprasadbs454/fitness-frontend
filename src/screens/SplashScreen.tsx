@@ -9,14 +9,28 @@ import { useAppStore } from "@/store/appStore";
 type Props = NativeStackScreenProps<RootStackParamList, "Splash">;
 
 export function SplashScreen({ navigation }: Props) {
-  const hasCompletedOnboarding = useAppStore((state) => state.hasCompletedOnboarding);
-  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const bootstrapAuth = useAppStore((state) => state.bootstrapAuth);
 
   useEffect(() => {
-    const nextScreen = isAuthenticated ? "MainTabs" : hasCompletedOnboarding ? "Login" : "Onboarding";
-    const timer = setTimeout(() => navigation.replace(nextScreen), 1800);
-    return () => clearTimeout(timer);
-  }, [hasCompletedOnboarding, isAuthenticated, navigation]);
+    let isActive = true;
+
+    const restoreSession = async () => {
+      const nextRoute = await bootstrapAuth();
+
+      if (isActive) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: nextRoute }]
+        });
+      }
+    };
+
+    void restoreSession();
+
+    return () => {
+      isActive = false;
+    };
+  }, [bootstrapAuth, navigation]);
 
   return (
     <LinearGradient colors={gradients.hero} className="flex-1 items-center justify-center px-8">
