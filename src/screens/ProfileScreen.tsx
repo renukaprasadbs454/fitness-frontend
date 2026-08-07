@@ -1,12 +1,13 @@
-import { ScrollView, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { ScrollView, Pressable, Text, View } from "react-native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ProfileCard } from "@/components/ProfileCard";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
 import { RootStackParamList } from "@/types/navigation";
 import { useAppStore } from "@/store/appStore";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 const achievements = ["30-day consistency streak", "4kg weight loss", "12 completed coach sessions"];
 const settings = ["Notifications", "Privacy", "Payment Methods", "Help Center"];
@@ -17,10 +18,17 @@ export function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const logout = useAppStore((state) => state.logout);
   const profile = useAppStore((state) => state.profile);
+  const refreshProfile = useAppStore((state) => state.refreshProfile);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
+  useFocusEffect(
+    useCallback(() => {
+      refreshProfile();
+    }, [refreshProfile])
+  );
+
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
+    <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <Text className="mb-6 text-3xl font-bold tracking-tight text-text">Profile</Text>
       <ProfileCard
         name={profile.name}
@@ -52,9 +60,13 @@ export function ProfileScreen() {
 
       <SectionHeader title="Settings" />
       {settings.map((item) => (
-        <View key={item} className="mb-3 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
+        <Pressable
+          key={item}
+          onPress={() => item === "Notifications" && navigation.navigate("Notifications")}
+          className="mb-3 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5"
+        >
           <Text className="text-sm text-slate-700">{item}</Text>
-        </View>
+        </Pressable>
       ))}
 
       <PrimaryButton

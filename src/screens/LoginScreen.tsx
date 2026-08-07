@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
@@ -15,6 +16,7 @@ export function LoginScreen({ navigation }: Props) {
   const login = useAppStore((state) => state.login);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string>();
@@ -94,10 +96,15 @@ export function LoginScreen({ navigation }: Props) {
             setErrors((current) => ({ ...current, password: undefined }));
           }
         }}
-        secureTextEntry
+        secureTextEntry={!showPassword}
         autoCapitalize="none"
         textContentType="password"
         errorMessage={errors.password}
+        rightAdornment={
+          <Pressable onPress={() => setShowPassword((current) => !current)} hitSlop={8}>
+            <MaterialCommunityIcons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color="#64748B" />
+          </Pressable>
+        }
       />
       <Pressable onPress={() => navigation.navigate("ForgotPassword")} className="mb-5 self-end">
         <Text className="text-sm font-semibold text-primary">Forgot Password</Text>

@@ -3,6 +3,13 @@ module.exports = {
   presets: [require("nativewind/preset")],
   content: ["./App.{js,jsx,ts,tsx}", "./src/**/*.{js,jsx,ts,tsx}", "./global.css"],
   theme: {
+    // Custom breakpoint for tablets (iPad mini portrait is 744pt, so the
+    // default Tailwind "md" at 768 would miss it) — phones never reach 700pt
+    // in either orientation, so `tablet:` classes only ever activate on
+    // actual tablets, never on phones of any size.
+    screens: {
+      tablet: "700px"
+    },
     extend: {
       colors: {
         primary: "#2563EB",

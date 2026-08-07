@@ -42,8 +42,12 @@ type JsonRecord = Record<string, unknown>;
 const AUTH_ENDPOINTS = {
   login: "/auth/login",
   register: "/auth/register",
+  verifyEmail: "/auth/verify-email",
+  resendOtp: "/auth/resend-otp",
   forgotPassword: "/auth/forgot-password",
-  resetPassword: "/auth/reset-password"
+  resetPassword: "/auth/reset-password",
+  refresh: "/auth/refresh",
+  logout: "/auth/logout"
 } as const;
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -59,6 +63,22 @@ function pickString(payload: JsonRecord | undefined, keys: string[]) {
     const candidate = payload[key];
 
     if (typeof candidate === "string" && candidate.trim()) {
+      return candidate;
+    }
+  }
+
+  return undefined;
+}
+
+function pickBoolean(payload: JsonRecord | undefined, keys: string[]) {
+  if (!payload) {
+    return undefined;
+  }
+
+  for (const key of keys) {
+    const candidate = payload[key];
+
+    if (typeof candidate === "boolean") {
       return candidate;
     }
   }
@@ -225,7 +245,44 @@ export async function registerWithPassword(payload: { fullName: string; email: s
     });
 
     const result = await parseSessionResponse(response);
-    return { ...result, message: extractMessage(response, "Account created successfully.") };
+    const unwrapped = unwrapObject(response);
+    const requiresVerification = pickBoolean(unwrapped, ["requiresVerification"]) ?? false;
+
+    return {
+      ...result,
+      requiresVerification,
+      email: payload.email.trim().toLowerCase(),
+      message: extractMessage(response, "Account created successfully.")
+    };
+  } catch (error) {
+    throw normalizeError(error);
+  }
+}
+
+export async function verifyEmail(payload: { email: string; code: string }) {
+  try {
+    const response = await requestJson<JsonRecord>({
+      path: AUTH_ENDPOINTS.verifyEmail,
+      method: "POST",
+      body: { email: payload.email.trim().toLowerCase(), code: payload.code.trim() }
+    });
+
+    const result = await parseSessionResponse(response);
+    return { ...result, message: extractMessage(response, "Email verified successfully.") };
+  } catch (error) {
+    throw normalizeError(error);
+  }
+}
+
+export async function resendOtp(payload: { email: string; purpose: "REGISTRATION" | "PASSWORD_RESET" }) {
+  try {
+    const response = await requestJson<JsonRecord>({
+      path: AUTH_ENDPOINTS.resendOtp,
+      method: "POST",
+      body: { email: payload.email.trim().toLowerCase(), purpose: payload.purpose }
+    });
+
+    return { message: extractMessage(response, "If an account with that email exists, a new code has been sent.") };
   } catch (error) {
     throw normalizeError(error);
   }
@@ -248,13 +305,14 @@ export async function requestPasswordReset(payload: { email: string }): Promise<
   }
 }
 
-export async function resetPassword(payload: { token: string; newPassword: string }) {
+export async function resetPassword(payload: { email: string; code: string; newPassword: string }) {
   try {
     const response = await requestJson<JsonRecord>({
       path: AUTH_ENDPOINTS.resetPassword,
       method: "POST",
       body: {
-        token: payload.token,
+        email: payload.email.trim().toLowerCase(),
+        code: payload.code.trim(),
         newPassword: payload.newPassword
       }
     });
@@ -265,6 +323,20 @@ export async function resetPassword(payload: { token: string; newPassword: strin
     };
   } catch (error) {
     throw normalizeError(error);
+  }
+}
+
+export async function refreshSession(refreshToken: string): Promise<AuthSession | null> {
+  try {
+    const response = await requestJson<JsonRecord>({
+      path: AUTH_ENDPOINTS.refresh,
+      method: "POST",
+      body: { refreshToken }
+    });
+
+    return extractSession(response, refreshToken);
+  } catch {
+    return null;
   }
 }
 
@@ -283,7 +355,19 @@ export async function restoreAuthSession() {
   return storedSession;
 }
 
-export async function logoutFromBackend() {
+export async function logoutFromBackend(refreshToken?: string | null) {
+  if (refreshToken) {
+    try {
+      await requestJson<JsonRecord>({
+        path: AUTH_ENDPOINTS.logout,
+        method: "POST",
+        body: { refreshToken }
+      });
+    } catch {
+      // Best-effort revoke — proceed with clearing the local session regardless.
+    }
+  }
+
   await clearAuthSession();
 }
 

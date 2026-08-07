@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
@@ -55,7 +55,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
     try {
       const result = await resetPassword({
-        token: route.params.token,
+        email: route.params.email,
+        code: route.params.code,
         newPassword: password
       });
 
@@ -82,7 +83,7 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
   return (
     <AuthScreenLayout
       title="Reset Password"
-      subtitle="Create a new password using the reset link from your email."
+      subtitle="Create a new password for your account."
     >
       <InputField
         label="New Password"

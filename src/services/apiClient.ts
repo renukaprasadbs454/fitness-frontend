@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 export type JsonObject = Record<string, unknown>;
 
 export class ApiError extends Error {
@@ -84,6 +86,10 @@ function extractCode(payload: unknown) {
   return typeof candidate === "string" ? candidate : undefined;
 }
 
+export function getApiOrigin() {
+  return getBaseUrl().replace(/\/api\/v\d+$/i, "");
+}
+
 export type RequestJsonOptions = {
   path: string;
   method?: string;
@@ -123,4 +129,71 @@ export async function requestJson<T>({ path, method = "GET", body, headers = {},
   }
 
   return payload as T;
+}
+
+export type UploadMultipartOptions = {
+  path: string;
+  method?: string;
+  fields?: Record<string, string>;
+  file?: { uri: string; name: string; mimeType: string };
+  fileFieldName?: string;
+  accessToken?: string;
+};
+
+export async function uploadMultipart<T>({
+  path,
+  method = "POST",
+  fields = {},
+  file,
+  fileFieldName = "file",
+  accessToken
+}: UploadMultipartOptions): Promise<T> {
+  const form = new FormData();
+
+  Object.entries(fields).forEach(([key, value]) => {
+    form.append(key, value);
+  });
+
+  if (file) {
+    if (Platform.OS === "web") {
+      // Real browser FormData needs an actual Blob/File — the RN {uri,name,type}
+      // object shape below is a React Native-only convention and silently
+      // fails (no valid file part reaches the server) when run via `npm run web`.
+      const blob = await (await fetch(file.uri)).blob();
+      form.append(fileFieldName, blob, file.name);
+    } else {
+      // React Native's FormData accepts this {uri, name, type} object shape for file parts.
+      form.append(fileFieldName, { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+    }
+  }
+
+  const response = await fetch(buildUrl(path), {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+    },
+    body: form
+  });
+
+  const contentType = response.headers.get("content-type") ?? "";
+  const rawText = await response.text();
+  const payload = rawText && contentType.includes("application/json") ? (JSON.parse(rawText) as unknown) : rawText;
+
+  if (!response.ok) {
+    throw new ApiError(extractMessage(payload, `Upload failed with status ${response.status}.`), response.status, {
+      code: extractCode(payload),
+      fieldErrors: extractFieldErrors(payload),
+      payload
+    });
+  }
+
+  return payload as T;
+}
+
+/** Resolves a possibly-relative backend URL (e.g. local file storage) to an absolute one. */
+export function resolveMediaUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${getApiOrigin()}${url.startsWith("/") ? "" : "/"}${url}`;
 }

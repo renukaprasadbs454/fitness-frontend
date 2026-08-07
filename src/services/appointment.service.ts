@@ -1,70 +1,74 @@
-import { mockCalendarService } from "./mockCalendar.service";
+import { authedRequest } from "./httpClient";
+
+type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
+type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
+
+export type AppointmentStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
 
 export type Appointment = {
   id: string;
-  coach: string;
-  sessionType: string;
-  date: string; // ISO date
-  time: string; // human readable time
-  duration: number; // minutes
-  status: "Booked" | "Completed" | "Cancelled";
-  calendarEventId?: string;
+  userId: string;
+  coachId: string;
+  title: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  notes: string | null;
+  reminderSentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  coach: { user: { fullName: string } };
+  user: { fullName: string; email: string };
 };
 
-// In-memory store for simplicity. Replace with persistent storage or backend later.
-let appointments: Appointment[] = [];
-
-export const appointmentService = {
-  async getAppointments() {
-    // Return a copy
-    return [...appointments];
-  },
-
-  async createAppointment(payload: Omit<Appointment, "id">) {
-    const id = String(Date.now()) + Math.random().toString(36).slice(2, 8);
-    const appointment: Appointment = { id, ...payload } as Appointment;
-
-    // Create a mock calendar event and attach id
-    const event = await mockCalendarService.createEvent({
-      title: `${payload.sessionType} with ${payload.coach}`,
-      date: payload.date,
-      time: payload.time,
-      duration: payload.duration,
-      location: "Virtual"
-    });
-
-    appointment.calendarEventId = event.id;
-
-    appointments = [appointment, ...appointments];
-
-    return appointment;
-  },
-
-  async updateAppointment(id: string, patch: Partial<Appointment>) {
-    appointments = appointments.map((a) => (a.id === id ? { ...a, ...patch } : a));
-
-    // If rescheduling also update calendar event
-    const appt = appointments.find((a) => a.id === id);
-    if (appt?.calendarEventId) {
-      await mockCalendarService.updateEvent(appt.calendarEventId, {
-        title: `${appt.sessionType} with ${appt.coach}`,
-        date: appt.date,
-        time: appt.time,
-        duration: appt.duration,
-        location: "Virtual"
-      });
-    }
-
-    return appointments.find((a) => a.id === id) ?? null;
-  },
-
-  async deleteAppointment(id: string) {
-    const appt = appointments.find((a) => a.id === id);
-    if (appt?.calendarEventId) {
-      await mockCalendarService.deleteEvent(appt.calendarEventId);
-    }
-
-    appointments = appointments.filter((a) => a.id !== id);
-    return true;
-  }
+export type CreateAppointmentPayload = {
+  coachId: string;
+  title: string;
+  scheduledAt: string;
+  durationMinutes?: number;
+  notes?: string;
 };
+
+export async function createAppointment(payload: CreateAppointmentPayload): Promise<Appointment> {
+  const response = await authedRequest<ApiEnvelope<Appointment>>({
+    path: "/appointments",
+    method: "POST",
+    body: payload
+  });
+  return response.data;
+}
+
+export async function getAppointments(params: { status?: AppointmentStatus; page?: number; limit?: number } = {}) {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const response = await authedRequest<ApiEnvelope<Appointment[]>>({
+    path: `/appointments${query.toString() ? `?${query}` : ""}`
+  });
+  return { items: response.data, meta: response.meta };
+}
+
+export async function getAppointmentById(id: string): Promise<Appointment> {
+  const response = await authedRequest<ApiEnvelope<Appointment>>({ path: `/appointments/${id}` });
+  return response.data;
+}
+
+export async function updateAppointmentStatus(id: string, status: AppointmentStatus): Promise<Appointment> {
+  const response = await authedRequest<ApiEnvelope<Appointment>>({
+    path: `/appointments/${id}/status`,
+    method: "PATCH",
+    body: { status }
+  });
+  return response.data;
+}
+
+export async function rescheduleAppointment(id: string, payload: { scheduledAt: string; durationMinutes?: number }): Promise<Appointment> {
+  const response = await authedRequest<ApiEnvelope<Appointment>>({
+    path: `/appointments/${id}/reschedule`,
+    method: "PATCH",
+    body: payload
+  });
+  return response.data;
+}

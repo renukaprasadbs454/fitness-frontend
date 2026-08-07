@@ -1,5 +1,6 @@
-import { Image, Pressable, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 type Props = {
   uri?: string;
@@ -15,7 +16,7 @@ export function ProfileImagePicker({ uri, size = 112, onPress }: Props) {
         className="items-center justify-center overflow-hidden bg-slate-100 shadow-soft shadow-slate-900/5"
       >
         {uri ? (
-          <Image source={{ uri }} style={{ height: size, width: size }} resizeMode="cover" />
+          <Image source={{ uri }} style={{ height: size, width: size }} contentFit="cover" transition={150} />
         ) : (
           <MaterialCommunityIcons name="account" size={size * 0.42} color="#94A3B8" />
         )}

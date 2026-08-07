@@ -1,5 +1,6 @@
-import { Image, Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, Text, View } from "react-native";
+import { Image } from "expo-image";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { PoseGuide } from "@/components/PoseGuide";
 
 type Props = {
@@ -11,7 +12,7 @@ type Props = {
 
 export function TransformationPhotoCard({ title, angle, imageUri, onPress }: Props) {
   return (
-    <View className="mb-4 w-[48%] rounded-[28px] bg-white p-4 shadow-soft shadow-slate-900/5">
+    <View className="mb-4 w-[48%] tablet:w-[23%] rounded-[28px] bg-white p-4 shadow-soft shadow-slate-900/5">
       <Text className="mb-3 text-sm font-semibold text-slate-900">{title}</Text>
       <Pressable
         onPress={onPress}
@@ -21,7 +22,7 @@ export function TransformationPhotoCard({ title, angle, imageUri, onPress }: Pro
         className="h-48 items-center justify-center overflow-hidden rounded-[24px] border border-dashed border-slate-300 bg-slate-50"
       >
         {imageUri ? (
-          <Image source={{ uri: imageUri }} className="h-full w-full" resizeMode="cover" />
+          <Image source={{ uri: imageUri }} className="h-full w-full" contentFit="cover" transition={150} />
         ) : (
           <>
             <View className="absolute inset-0">

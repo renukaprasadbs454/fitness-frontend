@@ -12,8 +12,20 @@ import { FITNESS_GOAL_OPTIONS, GENDER_OPTIONS } from "@/constants/profile";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
 import { pickImageFromLibrary } from "@/utils/imagePicker";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { uploadFile } from "@/services/media.service";
+import { updateMe } from "@/services/user.service";
+import { resolveMediaUrl } from "@/services/apiClient";
+import { getAuthErrorMessage } from "@/services/auth.service";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "EditProfile">;
+
+const GENDER_TO_ENUM: Record<(typeof GENDER_OPTIONS)[number], "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY"> = {
+  Male: "MALE",
+  Female: "FEMALE",
+  Other: "OTHER",
+  "Prefer not to say": "PREFER_NOT_TO_SAY"
+};
 
 function formatMeasurement(value: string, suffix: "kg" | "cm") {
   const trimmed = value.trim();
@@ -37,6 +49,8 @@ export function EditProfileScreen() {
   const [profileImageUri, setProfileImageUri] = useState<string | undefined>(profile.profileImageUri);
   const [fitnessGoals, setFitnessGoals] = useState<string[]>(profile.fitnessGoals);
   const [errors, setErrors] = useState<{ age?: string; weight?: string; height?: string }>({});
+  const [formError, setFormError] = useState<string>();
+  const [isSaving, setIsSaving] = useState(false);
 
   const selectedGoals = useMemo(() => new Set(fitnessGoals), [fitnessGoals]);
 
@@ -54,10 +68,9 @@ export function EditProfileScreen() {
     }
 
     setProfileImageUri(uri);
-    updateProfileImage(uri);
   };
 
-  const handleSaveChanges = () => {
+  const handleSaveChanges = async () => {
     const nextErrors: { age?: string; weight?: string; height?: string } = {};
 
     if (!age.trim()) {
@@ -73,26 +86,54 @@ export function EditProfileScreen() {
     }
 
     setErrors(nextErrors);
+    setFormError(undefined);
 
     if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
-    updateProfile({
-      age: age.trim(),
-      weight: formatMeasurement(weight, "kg"),
-      height: formatMeasurement(height, "cm"),
-      gender,
-      fitnessGoals,
-      profileImageUri
-    });
-    navigation.goBack();
+    setIsSaving(true);
+
+    try {
+      let uploadedImageUrl: string | undefined;
+
+      if (profileImageUri && profileImageUri !== profile.profileImageUri) {
+        const media = await uploadFile(profileImageUri, "PROFILE_IMAGE");
+        uploadedImageUrl = resolveMediaUrl(media.url);
+      }
+
+      await updateMe({
+        age: Number(age),
+        weightKg: Number(weight),
+        heightCm: Number(height),
+        gender: GENDER_TO_ENUM[gender as (typeof GENDER_OPTIONS)[number]] ?? "PREFER_NOT_TO_SAY"
+      });
+
+      if (uploadedImageUrl) {
+        updateProfileImage(uploadedImageUrl);
+      }
+
+      await updateProfile({
+        age: age.trim(),
+        weight: formatMeasurement(weight, "kg"),
+        height: formatMeasurement(height, "cm"),
+        gender,
+        fitnessGoals,
+        profileImageUri: uploadedImageUrl ?? profileImageUri
+      });
+
+      navigation.goBack();
+    } catch (error) {
+      setFormError(getAuthErrorMessage(error, "Unable to save your profile."));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
-      <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-10 pt-2">
+      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-10 pt-2">
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Edit Profile</Text>
         <Text className="mb-6 text-sm leading-6 text-muted">Update your physical stats and training goals while keeping the rest of your profile flow unchanged.</Text>
 
@@ -164,7 +205,8 @@ export function EditProfileScreen() {
             ))}
           </View>
 
-          <PrimaryButton title="Save Changes" onPress={handleSaveChanges} />
+          {formError ? <Text className="mb-4 px-2 text-sm text-orange-500">{formError}</Text> : null}
+          <PrimaryButton title="Save Changes" onPress={handleSaveChanges} loading={isSaving} />
         </View>
       </ScrollView>
     </SafeAreaView>

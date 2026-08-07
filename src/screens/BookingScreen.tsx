@@ -1,106 +1,172 @@
-import { useState } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { useEffect, useState } from "react";
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
-import { appointmentService } from "@/services/appointment.service";
+import { createAppointment } from "@/services/appointment.service";
+import { createRoom } from "@/services/chat.service";
+import { getCoaches, getCoachAvailability, type Coach, type CoachAvailabilitySlot, type DayOfWeek } from "@/services/coach.service";
+import { getAuthErrorMessage } from "@/services/auth.service";
+import { RouteProp, useRoute } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
+import { RootStackParamList } from "@/types/navigation";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
-const coaches = ["Rahul Sharma", "Priya Kapoor", "Alex Morgan"];
+type Nav = NativeStackNavigationProp<RootStackParamList, "Booking">;
+
 const sessionTypes = ["Strength Training", "Fat Loss", "Nutrition Consultation"];
 const durations = [30, 45, 60];
+const DAY_NAMES: DayOfWeek[] = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+
+type Route = RouteProp<RootStackParamList, "Booking">;
 
 export function BookingScreen() {
-  const navigation = useNavigation();
-  const [coach, setCoach] = useState(coaches[0]);
+  const navigation = useNavigation<Nav>();
+  const route = useRoute<Route>();
+
+  const [coaches, setCoaches] = useState<Coach[]>([]);
+  const [coachId, setCoachId] = useState<string | undefined>(route.params?.coachId);
+  const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
   const [dateOffset, setDateOffset] = useState(0); // 0=today,1=tomorrow
-  const [timeSlot, setTimeSlot] = useState("09:00 AM");
+  const [selectedSlot, setSelectedSlot] = useState<CoachAvailabilitySlot>();
   const [duration, setDuration] = useState(durations[0]);
+  const [isLoadingCoaches, setIsLoadingCoaches] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
 
   const date = new Date();
   date.setDate(date.getDate() + dateOffset);
   const dateLabel = date.toDateString();
+  const dayOfWeek = DAY_NAMES[date.getDay()];
 
-  const timeSlots = ["09:00 AM", "10:30 AM", "12:00 PM", "02:00 PM", "04:00 PM"];
+  useEffect(() => {
+    getCoaches()
+      .then(({ items }) => {
+        setCoaches(items);
+        if (!coachId && items[0]) setCoachId(items[0].id);
+      })
+      .catch(() => undefined)
+      .finally(() => setIsLoadingCoaches(false));
+  }, []);
+
+  useEffect(() => {
+    if (!coachId) return;
+    setSelectedSlot(undefined);
+    getCoachAvailability(coachId)
+      .then(setAvailability)
+      .catch(() => setAvailability([]));
+  }, [coachId]);
+
+  const slotsForDay = availability.filter((slot) => slot.isActive && slot.dayOfWeek === dayOfWeek);
 
   async function handleConfirm() {
+    if (!coachId || !selectedSlot) {
+      setError("Select a coach and a time slot.");
+      return;
+    }
+
+    const [hours, minutes] = selectedSlot.startTime.split(":").map(Number);
+    const scheduledAt = new Date(date);
+    scheduledAt.setHours(hours, minutes, 0, 0);
+
     setLoading(true);
+    setError(undefined);
+
     try {
-      await appointmentService.createAppointment({
-        coach,
-        sessionType,
-        date: date.toISOString(),
-        time: timeSlot,
-        duration,
-        status: "Booked"
+      await createAppointment({
+        coachId,
+        title: sessionType,
+        scheduledAt: scheduledAt.toISOString(),
+        durationMinutes: duration
       });
 
-      // Return to appointments
-      // navigate back to main tabs then to Appointments
-      navigation.navigate?.("MainTabs" as never, {} as never);
-      navigation.navigate?.("Appointments" as never);
+      // Best-effort: open a chat room with this coach so the user can
+      // message them right away. Non-fatal if it fails — the booking itself
+      // already succeeded, and CoachDetailScreen's "Message" button covers
+      // this same action separately.
+      await createRoom(coachId).catch(() => undefined);
+
+      navigation.navigate("MainTabs", { screen: "Appointments" });
     } catch (err) {
-      // noop
+      setError(getAuthErrorMessage(err, "Unable to book this session."));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
-      <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Book Session</Text>
-      <Text className="mb-6 text-sm leading-6 text-muted">Quickly schedule a session with your coach.</Text>
+    <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
+      <BackButton />
+      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
+        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Book Session</Text>
+        <Text className="mb-6 text-sm leading-6 text-muted">Quickly schedule a session with your coach.</Text>
 
-      <SectionHeader title="Coach" />
-      <View className="mb-4 rounded-[20px] bg-white p-4">
-        {coaches.map((c) => (
-          <Pressable key={c} onPress={() => setCoach(c)} className={`mb-2 rounded-lg p-3 ${coach === c ? "bg-primary" : "bg-slate-100"}`}>
-            <Text className={`${coach === c ? "text-white" : "text-slate-800"}`}>{c}</Text>
+        <SectionHeader title="Coach" />
+        <View className="mb-4 rounded-[20px] bg-white p-4">
+          {isLoadingCoaches ? <ActivityIndicator color="#2563EB" /> : null}
+          {coaches.map((c) => (
+            <Pressable key={c.id} onPress={() => setCoachId(c.id)} className={`mb-2 rounded-lg p-3 ${coachId === c.id ? "bg-primary" : "bg-slate-100"}`}>
+              <Text className={`${coachId === c.id ? "text-white" : "text-slate-800"}`}>{c.user.fullName}</Text>
+            </Pressable>
+          ))}
+          {!isLoadingCoaches && coaches.length === 0 ? <Text className="text-sm text-slate-500">No coaches available yet.</Text> : null}
+        </View>
+
+        <SectionHeader title="Session Type" />
+        <View className="mb-4 rounded-[20px] bg-white p-4">
+          {sessionTypes.map((s) => (
+            <Pressable key={s} onPress={() => setSessionType(s)} className={`mb-2 rounded-lg p-3 ${sessionType === s ? "bg-primary" : "bg-slate-100"}`}>
+              <Text className={`${sessionType === s ? "text-white" : "text-slate-800"}`}>{s}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <SectionHeader title="Date" />
+        <View className="mb-4 rounded-[20px] bg-white p-4 flex-row">
+          <Pressable onPress={() => setDateOffset(0)} className={`mr-3 rounded-lg p-3 ${dateOffset === 0 ? "bg-primary" : "bg-slate-100"}`}>
+            <Text className={`${dateOffset === 0 ? "text-white" : "text-slate-800"}`}>Today</Text>
+            <Text className="text-xs text-slate-600">{new Date().toDateString()}</Text>
           </Pressable>
-        ))}
-      </View>
-
-      <SectionHeader title="Session Type" />
-      <View className="mb-4 rounded-[20px] bg-white p-4">
-        {sessionTypes.map((s) => (
-          <Pressable key={s} onPress={() => setSessionType(s)} className={`mb-2 rounded-lg p-3 ${sessionType === s ? "bg-primary" : "bg-slate-100"}`}>
-            <Text className={`${sessionType === s ? "text-white" : "text-slate-800"}`}>{s}</Text>
+          <Pressable onPress={() => setDateOffset(1)} className={`rounded-lg p-3 ${dateOffset === 1 ? "bg-primary" : "bg-slate-100"}`}>
+            <Text className={`${dateOffset === 1 ? "text-white" : "text-slate-800"}`}>Tomorrow</Text>
+            <Text className="text-xs text-slate-600">{new Date(Date.now() + 86400000).toDateString()}</Text>
           </Pressable>
-        ))}
-      </View>
+        </View>
 
-      <SectionHeader title="Date" />
-      <View className="mb-4 rounded-[20px] bg-white p-4 flex-row">
-        <Pressable onPress={() => setDateOffset(0)} className={`mr-3 rounded-lg p-3 ${dateOffset === 0 ? "bg-primary" : "bg-slate-100"}`}>
-          <Text className={`${dateOffset === 0 ? "text-white" : "text-slate-800"}`}>Today</Text>
-          <Text className="text-xs text-slate-600">{new Date().toDateString()}</Text>
-        </Pressable>
-        <Pressable onPress={() => setDateOffset(1)} className={`rounded-lg p-3 ${dateOffset === 1 ? "bg-primary" : "bg-slate-100"}`}>
-          <Text className={`${dateOffset === 1 ? "text-white" : "text-slate-800"}`}>Tomorrow</Text>
-          <Text className="text-xs text-slate-600">{new Date(Date.now() + 86400000).toDateString()}</Text>
-        </Pressable>
-      </View>
+        <SectionHeader title="Time" />
+        <View className="mb-4 rounded-[20px] bg-white p-4">
+          {slotsForDay.length === 0 ? (
+            <Text className="text-sm text-slate-500">No availability for {dateLabel}.</Text>
+          ) : (
+            slotsForDay.map((slot) => (
+              <Pressable
+                key={slot.id}
+                onPress={() => setSelectedSlot(slot)}
+                className={`mb-2 rounded-lg p-3 ${selectedSlot?.id === slot.id ? "bg-primary" : "bg-slate-100"}`}
+              >
+                <Text className={`${selectedSlot?.id === slot.id ? "text-white" : "text-slate-800"}`}>
+                  {slot.startTime} – {slot.endTime}
+                </Text>
+              </Pressable>
+            ))
+          )}
+        </View>
 
-      <SectionHeader title="Time" />
-      <View className="mb-4 rounded-[20px] bg-white p-4">
-        {timeSlots.map((t) => (
-          <Pressable key={t} onPress={() => setTimeSlot(t)} className={`mb-2 rounded-lg p-3 ${timeSlot === t ? "bg-primary" : "bg-slate-100"}`}>
-            <Text className={`${timeSlot === t ? "text-white" : "text-slate-800"}`}>{t}</Text>
-          </Pressable>
-        ))}
-      </View>
+        <SectionHeader title="Duration" />
+        <View className="mb-6 rounded-[20px] bg-white p-4 flex-row">
+          {durations.map((d) => (
+            <Pressable key={d} onPress={() => setDuration(d)} className={`mr-3 rounded-lg p-3 ${duration === d ? "bg-primary" : "bg-slate-100"}`}>
+              <Text className={`${duration === d ? "text-white" : "text-slate-800"}`}>{d} mins</Text>
+            </Pressable>
+          ))}
+        </View>
 
-      <SectionHeader title="Duration" />
-      <View className="mb-6 rounded-[20px] bg-white p-4 flex-row">
-        {durations.map((d) => (
-          <Pressable key={d} onPress={() => setDuration(d)} className={`mr-3 rounded-lg p-3 ${duration === d ? "bg-primary" : "bg-slate-100"}`}>
-            <Text className={`${duration === d ? "text-white" : "text-slate-800"}`}>{d} mins</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <PrimaryButton title="Confirm Booking" onPress={handleConfirm} loading={loading} />
-    </ScrollView>
+        {error ? <Text className="mb-4 px-2 text-sm text-orange-500">{error}</Text> : null}
+        <PrimaryButton title="Confirm Booking" onPress={handleConfirm} loading={loading} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }

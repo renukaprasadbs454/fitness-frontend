@@ -15,7 +15,6 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string>();
   const [formError, setFormError] = useState<string>();
 
   const handleReset = async () => {
@@ -29,22 +28,21 @@ export function ForgotPasswordScreen({ navigation }: Props) {
       return;
     }
 
-    setSuccessMessage(undefined);
     setFormError(undefined);
     setIsSubmitting(true);
 
     try {
-      const challenge = await requestPasswordReset(email.trim());
-      setSuccessMessage(challenge.message ?? "Password reset link sent to your email.");
+      await requestPasswordReset(email.trim());
+      navigation.navigate("VerifyOtp", { email: email.trim().toLowerCase(), purpose: "PASSWORD_RESET" });
     } catch (error) {
-      setFormError(isAuthError(error) ? error.message : getAuthErrorMessage(error, "Unable to send the reset link."));
+      setFormError(isAuthError(error) ? error.message : getAuthErrorMessage(error, "Unable to send the verification code."));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <AuthScreenLayout title="Reset Password" subtitle="We'll send a password reset link to your email so you can continue the reset flow.">
+    <AuthScreenLayout title="Reset Password" subtitle="We'll send a 6-digit verification code to your email so you can reset your password.">
       <InputField
         label="Email"
         placeholder="Enter your email"
@@ -61,9 +59,8 @@ export function ForgotPasswordScreen({ navigation }: Props) {
         textContentType="emailAddress"
         errorMessage={emailError}
       />
-      {successMessage ? <View className="mb-4 rounded-[20px] bg-emerald-50 px-4 py-3"><Text className="text-sm text-emerald-700">{successMessage}</Text></View> : null}
       {formError ? <View className="mb-4 rounded-[20px] bg-orange-50 px-4 py-3"><Text className="text-sm text-orange-600">{formError}</Text></View> : null}
-      <PrimaryButton title="Send Reset Link" onPress={handleReset} loading={isSubmitting} />
+      <PrimaryButton title="Send Code" onPress={handleReset} loading={isSubmitting} />
       <Pressable onPress={() => navigation.navigate("Login")} className="mt-5 self-center">
         <Text className="text-sm font-semibold text-primary">Back to Login</Text>
       </Pressable>

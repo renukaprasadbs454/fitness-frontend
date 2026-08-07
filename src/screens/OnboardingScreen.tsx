@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Dimensions, FlatList, NativeScrollEvent, NativeSyntheticEvent, Text, View } from "react-native";
+import { Animated, FlatList, NativeScrollEvent, NativeSyntheticEvent, Text, useWindowDimensions, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/types/navigation";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { useAppStore } from "@/store/appStore";
 
-const { width } = Dimensions.get("window");
 const AUTO_SCROLL_INTERVAL = 3500;
 
 const slides = [
@@ -18,6 +17,7 @@ const slides = [
 type Props = NativeStackScreenProps<RootStackParamList, "Onboarding">;
 
 export function OnboardingScreen({ navigation }: Props) {
+  const { width } = useWindowDimensions();
   const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollX = useRef(new Animated.Value(0)).current;

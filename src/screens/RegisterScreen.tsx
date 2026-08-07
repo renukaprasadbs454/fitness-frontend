@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
@@ -26,6 +27,8 @@ export function RegisterScreen({ navigation }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string>();
@@ -70,7 +73,9 @@ export function RegisterScreen({ navigation }: Props) {
       try {
         const result = await registerAccount({ fullName: name, email, phone, password, role: "USER" });
 
-        if (result.session) {
+        if (result.requiresVerification) {
+          navigation.navigate("VerifyOtp", { email: result.email, purpose: "REGISTRATION" });
+        } else if (result.session) {
           navigation.reset({
             index: 0,
             routes: [{ name: "MainTabs", params: { screen: "Home" } }]
@@ -161,10 +166,15 @@ export function RegisterScreen({ navigation }: Props) {
             setErrors((current) => ({ ...current, password: undefined }));
           }
         }}
-        secureTextEntry
+        secureTextEntry={!showPassword}
         autoCapitalize="none"
         textContentType="newPassword"
         errorMessage={errors.password}
+        rightAdornment={
+          <Pressable onPress={() => setShowPassword((current) => !current)} hitSlop={8}>
+            <MaterialCommunityIcons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color="#64748B" />
+          </Pressable>
+        }
       />
       <InputField
         label="Confirm Password"
@@ -176,10 +186,15 @@ export function RegisterScreen({ navigation }: Props) {
             setErrors((current) => ({ ...current, confirmPassword: undefined }));
           }
         }}
-        secureTextEntry
+        secureTextEntry={!showConfirmPassword}
         autoCapitalize="none"
         textContentType="password"
         errorMessage={errors.confirmPassword}
+        rightAdornment={
+          <Pressable onPress={() => setShowConfirmPassword((current) => !current)} hitSlop={8}>
+            <MaterialCommunityIcons name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} size={20} color="#64748B" />
+          </Pressable>
+        }
       />
       {formError ? <View className="mb-4 rounded-[20px] bg-orange-50 px-4 py-3"><Text className="text-sm text-orange-600">{formError}</Text></View> : null}
       <PrimaryButton title="Create Account" onPress={handleCreateAccount} loading={isSubmitting} />

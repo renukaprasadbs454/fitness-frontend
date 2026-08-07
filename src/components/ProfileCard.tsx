@@ -1,6 +1,7 @@
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 
 type Props = {
   name: string;
@@ -27,7 +28,7 @@ export function ProfileCard({ name, goal, weight, height, profileImageUri, onEdi
       ) : null}
       <View className="mb-4 h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white/15">
         {profileImageUri ? (
-          <Image source={{ uri: profileImageUri }} className="h-full w-full" resizeMode="cover" />
+          <Image source={{ uri: profileImageUri }} className="h-full w-full" contentFit="cover" transition={150} />
         ) : (
           <MaterialCommunityIcons name="account" size={28} color="#FFFFFF" />
         )}

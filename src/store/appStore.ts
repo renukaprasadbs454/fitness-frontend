@@ -6,13 +6,16 @@ import {
   logoutFromBackend,
   registerWithPassword,
   requestPasswordReset as requestPasswordResetFlow,
+  resendOtp as resendOtpFlow,
   resetPassword as submitResetPassword,
   restoreAuthSession,
+  verifyEmail as verifyEmailFlow,
   type AuthSession,
   type AuthUser,
   type PasswordResetRequestResult,
   type PasswordResetResult
 } from "@/services/auth.service";
+import { getMe } from "@/services/user.service";
 
 type AppRoute = "MainTabs" | "Login" | "Onboarding";
 
@@ -49,13 +52,18 @@ type AppState = {
   authUser: AuthUser | null;
   profile: Profile;
   progressPercentage: number;
+  todaySteps: number;
   transformationPhotos: TransformationPhotos;
   completeOnboarding: () => void;
   bootstrapAuth: () => Promise<AppRoute>;
   login: (email: string, password: string) => Promise<AuthSession | null>;
-  registerAccount: (payload: { fullName: string; email: string; phone: string; password: string; role: "USER" }) => Promise<{ session: AuthSession | null }>;
+  registerAccount: (payload: { fullName: string; email: string; phone: string; password: string; role: "USER" }) => Promise<{ session: AuthSession | null; requiresVerification: boolean; email: string }>;
+  verifyEmail: (email: string, code: string) => Promise<AuthSession | null>;
+  resendOtp: (email: string, purpose: "REGISTRATION" | "PASSWORD_RESET") => Promise<void>;
   requestPasswordReset: (email: string) => Promise<PasswordResetRequestResult>;
-  resetPassword: (payload: { token: string; newPassword: string }) => Promise<PasswordResetResult>;
+  resetPassword: (payload: { email: string; code: string; newPassword: string }) => Promise<PasswordResetResult>;
+  refreshProfile: () => Promise<void>;
+  setTodaySteps: (steps: number) => void;
   updateProfile: (payload: {
     age: string;
     weight: string;
@@ -130,6 +138,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   authUser: null,
   profile: defaultProfile,
   progressPercentage: 82,
+  todaySteps: 0,
   transformationPhotos: {},
   completeOnboarding: () => set({ hasCompletedOnboarding: true }),
   bootstrapAuth: async () => {
@@ -196,11 +205,33 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ authStatus: "unauthenticated", isAuthenticated: false, authSession: null, authUser: null });
       }
 
-      return { session: result.session };
+      return { session: result.session, requiresVerification: result.requiresVerification, email: result.email };
     } catch (error) {
       set({ authStatus: "unauthenticated" });
       throw error instanceof Error ? error : new Error(getAuthErrorMessage(error));
     }
+  },
+  verifyEmail: async (email, code) => {
+    set({ authStatus: "loading" });
+
+    try {
+      const result = await verifyEmailFlow({ email, code });
+
+      set((state) => ({
+        ...resolveAuthState(result.session ?? null),
+        authSession: result.session ?? null,
+        authUser: result.user ?? null,
+        profile: mapUserToProfile(result.user ?? null, state.profile)
+      }));
+
+      return result.session;
+    } catch (error) {
+      set({ authStatus: "unauthenticated" });
+      throw error instanceof Error ? error : new Error(getAuthErrorMessage(error));
+    }
+  },
+  resendOtp: async (email, purpose) => {
+    await resendOtpFlow({ email, purpose });
   },
   requestPasswordReset: async (email) => requestPasswordResetFlow({ email }),
   resetPassword: async (payload) => {
@@ -227,6 +258,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       throw error instanceof Error ? error : new Error(getAuthErrorMessage(error));
     }
   },
+  refreshProfile: async () => {
+    try {
+      const user = await getMe();
+      set((state) => ({ authUser: user, profile: mapUserToProfile(user, state.profile) }));
+    } catch {
+      // Non-fatal — keep whatever profile data is already cached locally.
+    }
+  },
+  setTodaySteps: (steps) => set({ todaySteps: steps }),
   updateProfile: async ({ age, weight, height, gender, fitnessGoals, profileImageUri }) =>
     set((state) => ({
       profile: {
@@ -255,7 +295,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     })),
   logout: async () => {
-    await logoutFromBackend();
+    const refreshToken = get().authSession?.refreshToken;
+    await logoutFromBackend(refreshToken);
     set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null });
   }
 }));

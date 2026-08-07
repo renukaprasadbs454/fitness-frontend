@@ -1,0 +1,117 @@
+import { useCallback, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, Switch, Text, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import { BackButton } from "@/components/BackButton";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  getNotifications,
+  getNotificationPreferences,
+  markAllNotificationsRead,
+  markNotificationRead,
+  updateNotificationPreferences,
+  type Notification,
+  type NotificationPreferences
+} from "@/services/notification.service";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+
+export function NotificationsScreen() {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [preferences, setPreferences] = useState<NotificationPreferences>();
+  const [isLoading, setIsLoading] = useState(true);
+
+  const load = useCallback(() => {
+    getNotifications()
+      .then(({ items }) => setNotifications(items))
+      .catch(() => undefined);
+    getNotificationPreferences()
+      .then(setPreferences)
+      .catch(() => undefined)
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  const handleMarkRead = async (id: string) => {
+    setNotifications((current) => current.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    await markNotificationRead(id).catch(() => undefined);
+  };
+
+  const handleMarkAllRead = async () => {
+    setNotifications((current) => current.map((n) => ({ ...n, isRead: true })));
+    await markAllNotificationsRead().catch(() => undefined);
+  };
+
+  const togglePreference = async (key: keyof Omit<NotificationPreferences, "id" | "userId" | "updatedAt">) => {
+    if (!preferences) return;
+    const next = { ...preferences, [key]: !preferences[key] };
+    setPreferences(next);
+    await updateNotificationPreferences({ [key]: next[key] }).catch(() => undefined);
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
+      <BackButton />
+      <FlatList
+        className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`}
+        contentContainerClassName="px-5 pb-10 pt-2"
+        data={notifications}
+        keyExtractor={(item) => item.id}
+        windowSize={7}
+        maxToRenderPerBatch={10}
+        initialNumToRender={10}
+        removeClippedSubviews
+        ListHeaderComponent={
+          <>
+            <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Notifications</Text>
+            <Text className="mb-6 text-sm leading-6 text-muted">Reminders, coach messages, and announcements.</Text>
+            {isLoading ? <ActivityIndicator color="#2563EB" /> : null}
+            {notifications.length > 0 ? (
+              <View className="mb-2">
+                <PrimaryButton title="Mark all as read" onPress={handleMarkAllRead} />
+              </View>
+            ) : null}
+          </>
+        }
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => !item.isRead && handleMarkRead(item.id)}
+            className={`mb-3 rounded-[24px] p-4 shadow-soft shadow-slate-900/5 ${item.isRead ? "bg-white" : "bg-sky-50"}`}
+          >
+            <Text className="text-sm font-semibold text-slate-900">{item.title}</Text>
+            <Text className="mt-1 text-sm text-slate-600">{item.body}</Text>
+            <Text className="mt-2 text-xs text-slate-400">{new Date(item.createdAt).toLocaleString()}</Text>
+          </Pressable>
+        )}
+        ListEmptyComponent={
+          !isLoading ? <Text className="mb-4 text-sm text-muted">You're all caught up.</Text> : null
+        }
+        ListFooterComponent={
+          preferences ? (
+            <>
+              <SectionHeader title="Preferences" />
+              {(
+                [
+                  ["workoutReminders", "Workout Reminders"],
+                  ["appointmentReminders", "Appointment Reminders"],
+                  ["coachMessages", "Coach Messages"],
+                  ["announcements", "Announcements"]
+                ] as const
+              ).map(([key, label]) => (
+                <View key={key} className="mb-3 flex-row items-center justify-between rounded-[20px] bg-white p-4 shadow-soft shadow-slate-900/5">
+                  <Text className="text-sm text-slate-800">{label}</Text>
+                  <Switch value={preferences[key]} onValueChange={() => togglePreference(key)} />
+                </View>
+              ))}
+            </>
+          ) : null
+        }
+      />
+    </SafeAreaView>
+  );
+}

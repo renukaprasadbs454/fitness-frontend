@@ -1,22 +1,33 @@
-import { useMemo, useState, useCallback } from "react";
-import { Pressable, ScrollView, Text, View, Alert } from "react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Alert, SectionList, Text, View } from "react-native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppointmentCard } from "@/components/AppointmentCard";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { SectionHeader } from "@/components/SectionHeader";
-import { appointmentDays, appointmentSchedule } from "@/mocks/appointmentSchedule";
-import { appointmentService, Appointment } from "@/services/appointment.service";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import {
+  getAppointments,
+  rescheduleAppointment,
+  updateAppointmentStatus,
+  type Appointment
+} from "@/services/appointment.service";
+import { getAuthErrorMessage } from "@/services/auth.service";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
 
 export function AppointmentsScreen() {
-  const [selectedDay, setSelectedDay] = useState<(typeof appointmentDays)[number]["key"]>("wed");
-  const selectedSchedule = useMemo(() => appointmentSchedule[selectedDay], [selectedDay]);
-  const selectedDayMeta = appointmentDays.find((item) => item.key === selectedDay) ?? appointmentDays[2];
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const navigation = useNavigation();
 
   const loadAppointments = useCallback(async () => {
-    const appts = await appointmentService.getAppointments();
-    setAppointments(appts);
+    try {
+      const { items } = await getAppointments();
+      setAppointments(items);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useFocusEffect(
@@ -25,111 +36,99 @@ export function AppointmentsScreen() {
     }, [loadAppointments])
   );
 
+  const handleReschedule = async (appointment: Appointment) => {
+    const newDate = new Date(appointment.scheduledAt);
+    newDate.setDate(newDate.getDate() + 1);
+
+    try {
+      await rescheduleAppointment(appointment.id, { scheduledAt: newDate.toISOString() });
+      loadAppointments();
+    } catch (error) {
+      Alert.alert("Reschedule failed", getAuthErrorMessage(error, "Unable to reschedule this session."));
+    }
+  };
+
+  const handleCancel = (appointment: Appointment) => {
+    Alert.alert("Cancel Session", "Are you sure you want to cancel this session?", [
+      { text: "No", style: "cancel" },
+      {
+        text: "Yes",
+        onPress: async () => {
+          try {
+            await updateAppointmentStatus(appointment.id, "CANCELLED");
+            loadAppointments();
+          } catch (error) {
+            Alert.alert("Cancel failed", getAuthErrorMessage(error, "Unable to cancel this session."));
+          }
+        }
+      }
+    ]);
+  };
+
+  const now = Date.now();
+  const upcoming = appointments.filter((a) => new Date(a.scheduledAt).getTime() >= now && a.status !== "CANCELLED" && a.status !== "COMPLETED");
+  const past = appointments.filter((a) => !upcoming.includes(a));
+
+  const sections = [
+    { title: "Upcoming Sessions", key: "upcoming" as const, data: upcoming },
+    { title: "Past Sessions", key: "past" as const, data: past }
+  ];
+
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
-      <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Appointments</Text>
-      <Text className="mb-6 text-sm leading-6 text-muted">A modern coaching schedule view with upcoming sessions, coach context, and strong visual hierarchy.</Text>
-      <View className="mb-6 rounded-[32px] bg-white p-5 shadow-card shadow-slate-900/5">
-        <Text className="mb-4 text-lg font-bold text-text">June Schedule</Text>
-        <View className="mb-4 flex-row justify-between">
-          {appointmentDays.map((day) => (
-            <Text key={`${day.key}-weekday`} className="w-[13%] text-center text-xs font-semibold uppercase tracking-[1px] text-slate-400">{day.weekday}</Text>
-          ))}
-        </View>
-        <View className="flex-row flex-wrap justify-between">
-          {appointmentDays.map((day) => {
-            const isSelected = day.key === selectedDay;
-
-            return (
-              <Pressable
-                key={day.key}
-                onPress={() => setSelectedDay(day.key)}
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.96 : 1 }]
-                })}
-                className={`mb-3 h-12 w-[13%] items-center justify-center rounded-2xl ${isSelected ? "bg-primary" : "bg-slate-100"}`}
-              >
-                <Text className={`font-semibold ${isSelected ? "text-white" : "text-slate-700"}`}>{day.day}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <View className="rounded-[24px] bg-slate-50 px-4 py-4">
-          <Text className="text-sm font-semibold uppercase tracking-[1px] text-slate-500">{selectedDayMeta.title}</Text>
-          <Text className="mt-2 text-sm leading-6 text-slate-700">{selectedSchedule.coachNote}</Text>
-        </View>
-      </View>
-
-      <SectionHeader title="Upcoming Sessions" />
-      {appointments.length === 0 && selectedSchedule.upcoming.length === 0 && selectedSchedule.past.length === 0 ? (
-        <View className="mb-6 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5 items-center">
-          <Text className="mb-4 text-sm text-slate-700">No sessions booked yet</Text>
-          <PrimaryButton title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
-        </View>
-      ) : appointments.length > 0 || selectedSchedule.upcoming.length > 0 ? (
+    <SectionList
+      className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`}
+      contentContainerClassName="px-5 pb-32 pt-5"
+      sections={sections}
+      keyExtractor={(item) => item.id}
+      stickySectionHeadersEnabled={false}
+      windowSize={7}
+      removeClippedSubviews
+      ListHeaderComponent={
         <>
-          {appointments.map((item) => (
-            <AppointmentCard
-              key={item.id}
-              title={item.sessionType}
-              coach={item.coach}
-              sessionType={item.sessionType}
-              date={new Date(item.date).toDateString()}
-              time={item.time}
-              duration={item.duration}
-              status={item.status}
-              synced={!!item.calendarEventId}
-              onReschedule={async () => {
-                // Simple reschedule: move by +1 day
-                const newDate = new Date(item.date);
-                newDate.setDate(newDate.getDate() + 1);
-                await appointmentService.updateAppointment(item.id, { date: newDate.toISOString(), time: item.time });
-                loadAppointments();
-              }}
-              onCancel={async () => {
-                Alert.alert("Cancel Session", "Are you sure you want to cancel this session?", [
-                  { text: "No", style: "cancel" },
-                  {
-                    text: "Yes",
-                    onPress: async () => {
-                      await appointmentService.deleteAppointment(item.id);
-                      loadAppointments();
-                    }
-                  }
-                ]);
-              }}
-            />
-          ))}
-
-          {selectedSchedule.upcoming.map((item) => (
-            <AppointmentCard key={item.id} title={item.title} coach={item.coach} date={item.date} status={item.status} />
-          ))}
+          <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Appointments</Text>
+          <Text className="mb-6 text-sm leading-6 text-muted">Your coaching schedule — upcoming sessions and history.</Text>
+          {isLoading ? <ActivityIndicator color="#2563EB" /> : null}
         </>
-      ) : (
-        <View className="mb-4 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
-          <Text className="text-sm text-slate-600">No upcoming sessions scheduled for this day.</Text>
-        </View>
+      }
+      renderSectionHeader={({ section }) => (
+        <Text className="mb-4 mt-2 text-[22px] font-bold tracking-tight text-slate-950">{section.title}</Text>
       )}
+      renderSectionFooter={({ section }) => {
+        if (isLoading || section.data.length > 0) return null;
 
-      <SectionHeader title="Past Sessions" />
-      {selectedSchedule.past.length > 0 ? (
-        selectedSchedule.past.map((item) => (
-          <AppointmentCard key={item.id} title={item.title} coach={item.coach} date={item.date} status={item.status} />
-        ))
-      ) : (
-        <View className="mb-4 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
-          <Text className="text-sm text-slate-600">No completed sessions to show for this day yet.</Text>
-        </View>
+        if (section.key === "upcoming") {
+          return (
+            <View className="mb-6 items-center rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
+              <Text className="mb-4 text-sm text-slate-700">No sessions booked yet</Text>
+              <PrimaryButton title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
+            </View>
+          );
+        }
+
+        return (
+          <View className="mb-4 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
+            <Text className="text-sm text-slate-600">No completed sessions yet.</Text>
+          </View>
+        );
+      }}
+      renderItem={({ item, section }) => (
+        <AppointmentCard
+          title={item.title}
+          coach={item.coach.user.fullName}
+          date={new Date(item.scheduledAt).toDateString()}
+          time={formatTime(item.scheduledAt)}
+          duration={item.durationMinutes}
+          status={item.status}
+          onReschedule={section.key === "upcoming" ? () => handleReschedule(item) : undefined}
+          onCancel={section.key === "upcoming" ? () => handleCancel(item) : undefined}
+        />
       )}
-
-      <View className="my-4 rounded-[30px] bg-white p-5 shadow-soft shadow-slate-900/5">
-        <Text className="text-lg font-bold text-text">Coach Information</Text>
-        <Text className="mt-2 text-sm leading-6 text-muted">Rahul Sharma is available for strength, fat loss, and nutrition coaching. Response time: under 10 minutes. Selected day: {selectedDayMeta.title}.</Text>
-      </View>
-      <View className="space-y-3">
-        <PrimaryButton title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
-        <PrimaryButton title="Google Calendar Preview" onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)} />
-      </View>
-    </ScrollView>
+      ListFooterComponent={
+        <View className="space-y-3 mt-4">
+          <PrimaryButton title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
+          <PrimaryButton title="Calendar Preview" onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)} />
+        </View>
+      }
+    />
   );
 }

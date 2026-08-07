@@ -1,36 +1,37 @@
 import { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SectionHeader } from "@/components/SectionHeader";
-import { mockCalendarService, CalendarEvent } from "@/services/mockCalendar.service";
+import { getUpcoming, type UpcomingCalendarItem } from "@/services/calendar.service";
+import { RootStackParamList } from "@/types/navigation";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+
+type Nav = NativeStackNavigationProp<RootStackParamList, "GoogleCalendarPreview">;
 
 export function GoogleCalendarPreview() {
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const navigation = useNavigation();
+  const [events, setEvents] = useState<UpcomingCalendarItem[]>([]);
+  const navigation = useNavigation<Nav>();
 
   useEffect(() => {
-    (async () => {
-      const ev = await mockCalendarService.getEvents();
-      setEvents(ev);
-    })();
+    getUpcoming()
+      .then(setEvents)
+      .catch(() => undefined);
   }, []);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="px-5 pb-32 pt-5">
+    <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <View className="mb-4 flex-row items-center">
         <Pressable
-          onPress={() => {
-            // Navigate to the Appointments tab inside MainTabs
-            navigation.navigate?.("MainTabs" as never, { screen: "Appointments" } as never);
-          }}
+          onPress={() => navigation.navigate("MainTabs", { screen: "Appointments" })}
           className="h-11 w-11 items-center justify-center rounded-full border border-white/80 bg-white shadow-soft shadow-slate-900/5"
         >
           <MaterialCommunityIcons name="chevron-left" size={26} color="#0F172A" />
         </Pressable>
         <View className="ml-4">
-          <Text className="text-3xl font-bold tracking-tight text-text">Google Calendar Preview</Text>
-          <Text className="text-sm leading-6 text-muted">A demo view representing your Google Calendar events (mocked locally).</Text>
+          <Text className="text-3xl font-bold tracking-tight text-text">Upcoming Schedule</Text>
+          <Text className="text-sm leading-6 text-muted">Your upcoming appointments at a glance.</Text>
         </View>
       </View>
 
@@ -38,15 +39,22 @@ export function GoogleCalendarPreview() {
 
       {events.length === 0 ? (
         <View className="mb-4 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
-          <Text className="text-sm text-slate-600">No calendar events yet.</Text>
+          <Text className="text-sm text-slate-600">No upcoming events yet.</Text>
         </View>
       ) : (
         events.map((e) => (
           <View key={e.id} className="mb-4 rounded-[20px] bg-white p-4 shadow-soft">
-            <Text className="font-bold text-text">{e.title}</Text>
-            <Text className="text-sm text-slate-600">{new Date(e.date).toDateString()} • {e.time}</Text>
-            <Text className="text-sm text-slate-500">Duration: {e.duration} mins</Text>
-            {e.location ? <Text className="text-sm text-slate-500">Location: {e.location}</Text> : null}
+            <View className="mb-1 flex-row items-center">
+              <MaterialCommunityIcons
+                name={e.type === "WORKOUT" ? "dumbbell" : "calendar-account"}
+                size={16}
+                color={e.type === "WORKOUT" ? "#8B5CF6" : "#2563EB"}
+              />
+              <Text className="ml-2 font-bold text-text">{e.title}</Text>
+            </View>
+            <Text className="text-sm text-slate-600">{new Date(e.scheduledAt).toLocaleString()}</Text>
+            <Text className="text-sm text-slate-500">Duration: {e.durationMinutes} mins</Text>
+            {e.coach ? <Text className="text-sm text-slate-500">Coach: {e.coach}</Text> : null}
           </View>
         ))
       )}
