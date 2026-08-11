@@ -12,7 +12,11 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fitnerve.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -36,13 +40,20 @@
           }
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "@kayzmann/expo-healthkit",
+        {
+          "healthShareUsageDescription": "FitNerve needs access to your health data to display your daily step activity.",
+          "healthUpdateUsageDescription": "FitNerve needs access to your health data to manage your fitness and workout information."
+        }
+      ]
     ],
     "extra": {
       "eas": {
-        "projectId": "f96e9aa7-dbec-45bb-86d4-9596e6dc9966"
+        "projectId": "eeeef8f8-c342-4b7c-8bdb-91659a1710ea"
       }
     },
-    "owner": "kwiko-technologies-and-solutions-pvt-lmt"
+    "owner": "fitnerve"
   }
 }

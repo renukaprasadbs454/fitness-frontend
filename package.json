@@ -12,6 +12,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~5.0.5",
     "@expo/vector-icons": "^14.0.2",
+    "@kayzmann/expo-healthkit": "^2.0.0",
     "@react-native/js-polyfills": "0.79.4",
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@react-navigation/native": "^6.1.18",
@@ -32,10 +33,10 @@
     "nativewind": "4.1.23",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-native": "0.79.4",
+    "react-native": "0.79.6",
     "react-native-css-interop": "0.1.22",
     "react-native-gesture-handler": "~2.24.0",
-    "react-native-health-connect": "^4.1.2",
+    "react-native-health-connect": "^3.5.3",
     "react-native-reanimated": "~3.17.4",
     "react-native-safe-area-context": "5.4.0",
     "react-native-screens": "~4.11.1",
@@ -47,7 +48,7 @@
   "devDependencies": {
     "@types/react": "~19.0.10",
     "babel-plugin-module-resolver": "^5.0.2",
-    "expo-build-properties": "^57.0.8",
+    "expo-build-properties": "~0.14.8",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.8.3"
   },
