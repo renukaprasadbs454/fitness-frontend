@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "FitNerve",
-    "slug": "fitnerve",
+    "slug": "suditishekar",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -12,15 +12,53 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fitnerve.app",
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "FitNerve reads your steps, activity and workout data from Apple Health to track your daily fitness progress.",
+        "NSHealthUpdateUsageDescription": "FitNerve saves your completed workouts and fitness data to Apple Health so your activity stays in sync."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.healthkit.access": []
+      }
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0F172A"
-      }
+      },
+      "package": "com.fitnerve.app"
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-video",
+      [
+        "@kayzmann/expo-healthkit",
+        {
+          "healthShareUsageDescription": "FitNerve reads your steps, activity and workout data from Apple Health to track your daily fitness progress.",
+          "healthUpdateUsageDescription": "FitNerve saves your completed workouts and fitness data to Apple Health so your activity stays in sync."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f96e9aa7-dbec-45bb-86d4-9596e6dc9966"
+      }
+    },
+    "owner": "kwiko-technologies-and-solutions-pvt-lmt"
   }
 }

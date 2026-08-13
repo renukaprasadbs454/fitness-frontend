@@ -4,14 +4,33 @@ import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/types/navigation";
 import { gradients } from "@/theme/gradients";
+import { useAppStore } from "@/store/appStore";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Splash">;
 
 export function SplashScreen({ navigation }: Props) {
+  const bootstrapAuth = useAppStore((state) => state.bootstrapAuth);
+
   useEffect(() => {
-    const timer = setTimeout(() => navigation.replace("Onboarding"), 1800);
-    return () => clearTimeout(timer);
-  }, [navigation]);
+    let isActive = true;
+
+    const restoreSession = async () => {
+      const nextRoute = await bootstrapAuth();
+
+      if (isActive) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: nextRoute }]
+        });
+      }
+    };
+
+    void restoreSession();
+
+    return () => {
+      isActive = false;
+    };
+  }, [bootstrapAuth, navigation]);
 
   return (
     <LinearGradient colors={gradients.hero} className="flex-1 items-center justify-center px-8">

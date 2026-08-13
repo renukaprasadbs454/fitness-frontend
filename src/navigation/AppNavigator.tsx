@@ -1,10 +1,17 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
 import { MainTabParamList, RootStackParamList } from "@/types/navigation";
 import { SplashScreen } from "@/screens/SplashScreen";
 import { OnboardingScreen } from "@/screens/OnboardingScreen";
+import { LoginScreen } from "@/screens/LoginScreen";
+import { RegisterScreen } from "@/screens/RegisterScreen";
+import { ForgotPasswordScreen } from "@/screens/ForgotPasswordScreen";
+import { VerifyOtpScreen } from "@/screens/VerifyOtpScreen";
+import { ResetPasswordScreen } from "@/screens/ResetPasswordScreen";
+import { EditProfileScreen } from "@/screens/EditProfileScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { WorkoutsScreen } from "@/screens/WorkoutsScreen";
 import { ChatScreen } from "@/screens/ChatScreen";
@@ -14,11 +21,24 @@ import { WorkoutDetailsScreen } from "@/screens/WorkoutDetailsScreen";
 import { BMICalculatorScreen } from "@/screens/BMICalculatorScreen";
 import { CalorieCalculatorScreen } from "@/screens/CalorieCalculatorScreen";
 import { ProgressTrackerScreen } from "@/screens/ProgressTrackerScreen";
+import { BookingScreen } from "@/screens/BookingScreen";
+import { GoogleCalendarPreview } from "@/screens/GoogleCalendarPreview";
+import { ActivityScreen } from "@/screens/ActivityScreen";
+import { CoachesScreen } from "@/screens/CoachesScreen";
+import { CoachDetailScreen } from "@/screens/CoachDetailScreen";
+import { NotificationsScreen } from "@/screens/NotificationsScreen";
+import { ContentScreen } from "@/screens/ContentScreen";
+import { ContentDetailScreen } from "@/screens/ContentDetailScreen";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
 
 function MainTabs() {
+  // Devices with a home-indicator (iPhone X+) need the tab bar to grow by the
+  // bottom safe-area inset, or its lowest row sits under the gesture area;
+  // devices without one (Android nav bar, iPhone SE) get a normal-size bar.
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
@@ -26,9 +46,9 @@ function MainTabs() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: "#94A3B8",
         tabBarStyle: {
-          height: 72,
+          height: 60 + insets.bottom,
           paddingTop: 8,
-          paddingBottom: 12,
+          paddingBottom: insets.bottom + 8,
           borderTopWidth: 0,
           backgroundColor: "#FFFFFF"
         },
@@ -55,14 +75,28 @@ function MainTabs() {
 
 export function AppNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Register" component={RegisterScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen name="VerifyOtp" component={VerifyOtpScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen name="Booking" component={BookingScreen} />
+      <Stack.Screen name="GoogleCalendarPreview" component={GoogleCalendarPreview} />
       <Stack.Screen name="BMICalculator" component={BMICalculatorScreen} />
       <Stack.Screen name="CalorieCalculator" component={CalorieCalculatorScreen} />
       <Stack.Screen name="ProgressTracker" component={ProgressTrackerScreen} />
       <Stack.Screen name="WorkoutDetails" component={WorkoutDetailsScreen} />
+      <Stack.Screen name="Activity" component={ActivityScreen} />
+      <Stack.Screen name="Coaches" component={CoachesScreen} />
+      <Stack.Screen name="CoachDetail" component={CoachDetailScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="Content" component={ContentScreen} />
+      <Stack.Screen name="ContentDetail" component={ContentDetailScreen} />
     </Stack.Navigator>
   );
 }
