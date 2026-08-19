@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { BackButton } from "@/components/BackButton";
+import { GoalChip } from "@/components/GoalChip";
+import { InputField } from "@/components/InputField";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { RootStackParamList } from "@/types/navigation";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import {
+  createCustomWorkout,
+  type CustomWorkoutExerciseInput,
+  type WorkoutCategoryKey,
+  type WorkoutDifficulty
+} from "@/services/workout.service";
+
+type Nav = NativeStackNavigationProp<RootStackParamList, "CreateCustomWorkout">;
+
+const CATEGORY_OPTIONS: WorkoutCategoryKey[] = ["WEIGHT_LOSS", "MUSCLE_GAIN", "STRENGTH", "CARDIO", "YOGA", "GENERAL_FITNESS"];
+const DIFFICULTY_OPTIONS: WorkoutDifficulty[] = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
+
+type ExerciseRow = { name: string; muscleGroup: string; sets: string; reps: string };
+
+function emptyRow(): ExerciseRow {
+  return { name: "", muscleGroup: "", sets: "", reps: "" };
+}
+
+export function CreateCustomWorkoutScreen() {
+  const navigation = useNavigation<Nav>();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [durationMinutes, setDurationMinutes] = useState("");
+  const [difficulty, setDifficulty] = useState<WorkoutDifficulty>("BEGINNER");
+  const [categoryKey, setCategoryKey] = useState<WorkoutCategoryKey>("GENERAL_FITNESS");
+  const [exercises, setExercises] = useState<ExerciseRow[]>([emptyRow()]);
+  const [formError, setFormError] = useState<string>();
+  const [isSaving, setIsSaving] = useState(false);
+
+  const updateRow = (index: number, patch: Partial<ExerciseRow>) => {
+    setExercises((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  const addRow = () => setExercises((current) => [...current, emptyRow()]);
+
+  const removeRow = (index: number) => {
+    setExercises((current) => (current.length > 1 ? current.filter((_, i) => i !== index) : current));
+  };
+
+  const handleSave = async () => {
+    setFormError(undefined);
+
+    if (!title.trim()) {
+      setFormError("Give your workout a title.");
+      return;
+    }
+
+    const validExercises = exercises.filter((row) => row.name.trim());
+    if (validExercises.length === 0) {
+      setFormError("Add at least one exercise.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const exercisePayload: CustomWorkoutExerciseInput[] = validExercises.map((row) => ({
+        name: row.name.trim(),
+        muscleGroup: row.muscleGroup.trim() || undefined,
+        sets: row.sets.trim() ? Number(row.sets) : undefined,
+        reps: row.reps.trim() ? Number(row.reps) : undefined
+      }));
+
+      await createCustomWorkout({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        durationMinutes: durationMinutes.trim() ? Number(durationMinutes) : undefined,
+        difficulty,
+        categoryKey,
+        exercises: exercisePayload
+      });
+
+      navigation.goBack();
+    } catch {
+      setFormError("Unable to save your workout. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
+      <BackButton />
+      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2">
+        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">New Custom Workout</Text>
+        <Text className="mb-6 text-sm leading-6 text-muted">Build your own routine — give it a name, pick a focus, and list the exercises.</Text>
+
+        <View className="rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <InputField label="Title" placeholder="e.g. Push Day" value={title} onChangeText={setTitle} />
+          <InputField
+            label="Description"
+            placeholder="Optional notes about this workout"
+            value={description}
+            onChangeText={setDescription}
+            multiline
+          />
+          <InputField
+            label="Duration (minutes)"
+            placeholder="e.g. 45"
+            value={durationMinutes}
+            onChangeText={setDurationMinutes}
+            keyboardType="numeric"
+          />
+
+          <Text className="mb-4 mt-2 text-[22px] font-bold tracking-tight text-slate-950">Difficulty</Text>
+          <View className="mb-4 flex-row flex-wrap">
+            {DIFFICULTY_OPTIONS.map((option) => (
+              <GoalChip key={option} label={option} selected={difficulty === option} onPress={() => setDifficulty(option)} />
+            ))}
+          </View>
+
+          <Text className="mb-4 mt-2 text-[22px] font-bold tracking-tight text-slate-950">Category</Text>
+          <View className="mb-2 flex-row flex-wrap">
+            {CATEGORY_OPTIONS.map((option) => (
+              <GoalChip key={option} label={option.replace(/_/g, " ")} selected={categoryKey === option} onPress={() => setCategoryKey(option)} />
+            ))}
+          </View>
+        </View>
+
+        <View className="mt-5 rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <View className="mb-4 flex-row items-center justify-between">
+            <Text className="text-[22px] font-bold tracking-tight text-slate-950">Exercises</Text>
+            <Pressable onPress={addRow} className="flex-row items-center rounded-full bg-primary/10 px-4 py-2">
+              <MaterialCommunityIcons name="plus" size={18} color="#2563EB" />
+              <Text className="ml-1 text-sm font-semibold text-primary">Add</Text>
+            </Pressable>
+          </View>
+
+          {exercises.map((row, index) => (
+            <View key={index} className="mb-4 rounded-[24px] border border-border p-4">
+              <View className="mb-2 flex-row items-center justify-between">
+                <Text className="text-sm font-semibold uppercase tracking-[1.2px] text-slate-500">Exercise {index + 1}</Text>
+                {exercises.length > 1 ? (
+                  <Pressable onPress={() => removeRow(index)} hitSlop={8}>
+                    <MaterialCommunityIcons name="trash-can-outline" size={18} color="#F97316" />
+                  </Pressable>
+                ) : null}
+              </View>
+              <InputField label="Name" placeholder="e.g. Bench Press" value={row.name} onChangeText={(text) => updateRow(index, { name: text })} />
+              <InputField label="Muscle Group" placeholder="e.g. Chest" value={row.muscleGroup} onChangeText={(text) => updateRow(index, { muscleGroup: text })} />
+              <View className="flex-row gap-3">
+                <View className="flex-1">
+                  <InputField label="Sets" placeholder="3" value={row.sets} onChangeText={(text) => updateRow(index, { sets: text })} keyboardType="numeric" />
+                </View>
+                <View className="flex-1">
+                  <InputField label="Reps" placeholder="12" value={row.reps} onChangeText={(text) => updateRow(index, { reps: text })} keyboardType="numeric" />
+                </View>
+              </View>
+            </View>
+          ))}
+
+          {formError ? <Text className="mb-4 px-2 text-sm text-orange-500">{formError}</Text> : null}
+          <PrimaryButton title="Save Workout" onPress={handleSave} loading={isSaving} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

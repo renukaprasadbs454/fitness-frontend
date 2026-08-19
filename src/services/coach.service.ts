@@ -1,0 +1,77 @@
+import { authedRequest } from "./httpClient";
+
+type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
+type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
+
+export type DayOfWeek = "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+
+export type CoachAvailabilitySlot = {
+  id: string;
+  coachId: string;
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+  createdAt: string;
+};
+
+export type Coach = {
+  id: string;
+  userId: string;
+  bio: string | null;
+  specialties: string[];
+  experienceYears: number | null;
+  profileImageUrl: string | null;
+  isAcceptingClients: boolean;
+  createdAt: string;
+  updatedAt: string;
+  user: { fullName: string; email: string };
+  availability: CoachAvailabilitySlot[];
+};
+
+export async function getCoaches(params: { page?: number; limit?: number; specialty?: string; sortBy?: "createdAt" | "experienceYears"; sortOrder?: "asc" | "desc" } = {}) {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.specialty) query.set("specialty", params.specialty);
+  if (params.sortBy) query.set("sortBy", params.sortBy);
+  if (params.sortOrder) query.set("sortOrder", params.sortOrder);
+
+  const response = await authedRequest<ApiEnvelope<Coach[]>>({
+    path: `/coaches${query.toString() ? `?${query}` : ""}`
+  });
+  return { items: response.data, meta: response.meta };
+}
+
+export async function getCoachById(id: string): Promise<Coach> {
+  const response = await authedRequest<ApiEnvelope<Coach>>({ path: `/coaches/${id}` });
+  return response.data;
+}
+
+export async function getCoachAvailability(coachId: string): Promise<CoachAvailabilitySlot[]> {
+  const response = await authedRequest<ApiEnvelope<CoachAvailabilitySlot[]>>({
+    path: `/coaches/${coachId}/availability`
+  });
+  return response.data;
+}
+
+export async function getMyCoachProfile(): Promise<Coach> {
+  const response = await authedRequest<ApiEnvelope<Coach>>({ path: "/coaches/me" });
+  return response.data;
+}
+
+export type UpdateCoachProfilePayload = {
+  bio?: string;
+  specialties?: string[];
+  experienceYears?: number;
+  isAcceptingClients?: boolean;
+};
+
+export async function updateMyCoachProfile(payload: UpdateCoachProfilePayload): Promise<Coach> {
+  const response = await authedRequest<ApiEnvelope<Coach>>({
+    path: "/coaches/me",
+    method: "PUT",
+    body: payload
+  });
+  return response.data;
+}
