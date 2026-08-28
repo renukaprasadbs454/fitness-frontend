@@ -2,7 +2,6 @@ node_modules/
 .expo/
 .expo-shared/
 dist/
-dist_check/
 .vscode/
 .DS_Store
 npm-debug.log*

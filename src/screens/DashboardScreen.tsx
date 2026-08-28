@@ -15,7 +15,7 @@ import { getActivityReport, type ActivityReport } from "@/services/activity.serv
 import { getBmiHistory, type BmiLog } from "@/services/bmi.service";
 import { getUpcoming, type UpcomingCalendarItem } from "@/services/calendar.service";
 import { getRecommendedWorkouts, type WorkoutPlan } from "@/services/workout.service";
-import { syncStepSummary } from "@/services/health.service";
+import { syncHealthConnectStepSummary } from "@/services/healthConnect.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type Nav = CompositeNavigationProp<
@@ -37,7 +37,7 @@ export function DashboardScreen() {
 
   const loadTodaySteps = useCallback(
     async (requestPermission: boolean) => {
-      const result = await syncStepSummary({ range: "weekly", requestPermission });
+      const result = await syncHealthConnectStepSummary({ range: "weekly", requestPermission });
 
       if (result.ok) {
         setTodaySteps(result.summary.todaySteps);

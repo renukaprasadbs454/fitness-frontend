@@ -12,16 +12,7 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.fitnerve.app",
-      "infoPlist": {
-        "NSHealthShareUsageDescription": "FitNerve reads your steps, activity and workout data from Apple Health to track your daily fitness progress.",
-        "NSHealthUpdateUsageDescription": "FitNerve saves your completed workouts and fitness data to Apple Health so your activity stays in sync."
-      },
-      "entitlements": {
-        "com.apple.developer.healthkit": true,
-        "com.apple.developer.healthkit.access": []
-      }
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
@@ -45,14 +36,7 @@
           }
         }
       ],
-      "expo-video",
-      [
-        "@kayzmann/expo-healthkit",
-        {
-          "healthShareUsageDescription": "FitNerve reads your steps, activity and workout data from Apple Health to track your daily fitness progress.",
-          "healthUpdateUsageDescription": "FitNerve saves your completed workouts and fitness data to Apple Health so your activity stays in sync."
-        }
-      ]
+      "expo-video"
     ],
     "extra": {
       "eas": {

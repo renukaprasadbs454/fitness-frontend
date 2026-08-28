@@ -9,7 +9,11 @@ import { StatCard } from "@/components/StatCard";
 import { colors } from "@/theme/colors";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getActivityReport, type ActivityReport } from "@/services/activity.service";
-import { openHealthProviderSetup, syncStepSummary, type StepSummary } from "@/services/health.service";
+import {
+  HealthConnectStepSummary,
+  openHealthConnectInstallPage,
+  syncHealthConnectStepSummary
+} from "@/services/healthConnect.service";
 import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
@@ -18,11 +22,10 @@ type Range = "weekly" | "monthly";
 export function ActivityScreen() {
   const [range, setRange] = useState<Range>("weekly");
   const [report, setReport] = useState<ActivityReport>();
-  const [stepSummary, setStepSummary] = useState<StepSummary>();
+  const [stepSummary, setStepSummary] = useState<HealthConnectStepSummary>();
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string>();
-  const [canInstallProvider, setCanInstallProvider] = useState(false);
   const todaySteps = useAppStore((state) => state.todaySteps);
   const setTodaySteps = useAppStore((state) => state.setTodaySteps);
 
@@ -31,21 +34,19 @@ export function ActivityScreen() {
       setIsLoading(true);
 
       try {
-        const [activityReport, stepResult] = await Promise.all([
+        const [activityReport, healthConnectResult] = await Promise.all([
           getActivityReport({ range }),
-          syncStepSummary({ range, requestPermission })
+          syncHealthConnectStepSummary({ range, requestPermission })
         ]);
 
         setReport(activityReport);
 
-        if (stepResult.ok) {
-          setStepSummary(stepResult.summary);
-          setTodaySteps(stepResult.summary.todaySteps);
+        if (healthConnectResult.ok) {
+          setStepSummary(healthConnectResult.summary);
+          setTodaySteps(healthConnectResult.summary.todaySteps);
           setError(undefined);
-          setCanInstallProvider(false);
         } else {
-          setError(stepResult.message);
-          setCanInstallProvider(stepResult.reason === "not_installed");
+          setError(healthConnectResult.message);
         }
       } catch {
         setError("Unable to load activity data.");
@@ -102,8 +103,8 @@ export function ActivityScreen() {
           </View>
           <View className="mb-4">
             <PrimaryButton
-              title={canInstallProvider ? "Install" : "Sync"}
-              onPress={canInstallProvider ? openHealthProviderSetup : handleRefresh}
+              title={error === "Health Connect is not installed." ? "Install" : "Sync"}
+              onPress={error === "Health Connect is not installed." ? openHealthConnectInstallPage : handleRefresh}
               loading={isRefreshing}
             />
           </View>
