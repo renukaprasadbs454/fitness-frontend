@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Switch, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -12,9 +13,26 @@ import {
   markNotificationRead,
   updateNotificationPreferences,
   type Notification,
-  type NotificationPreferences
+  type NotificationPreferences,
+  type NotificationType
 } from "@/services/notification.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+
+const TYPE_ICON: Record<NotificationType, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
+  WORKOUT_REMINDER: { icon: "run-fast", bg: "bg-orange-50", color: "#F97316" },
+  WORKOUT_ASSIGNED: { icon: "dumbbell", bg: "bg-violet-50", color: "#7C3AED" },
+  APPOINTMENT_REMINDER: { icon: "calendar-clock", bg: "bg-sky-50", color: "#0EA5E9" },
+  COACH_MESSAGE: { icon: "chat-processing-outline", bg: "bg-emerald-50", color: "#22C55E" },
+  ANNOUNCEMENT: { icon: "bullhorn-outline", bg: "bg-amber-50", color: "#D97706" },
+  SYSTEM: { icon: "cog-outline", bg: "bg-slate-100", color: "#64748B" }
+};
+
+const PREFERENCE_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcons.glyphMap; color: string }> = {
+  workoutReminders: { icon: "run-fast", color: "#F97316" },
+  appointmentReminders: { icon: "calendar-clock", color: "#0EA5E9" },
+  coachMessages: { icon: "chat-processing-outline", color: "#22C55E" },
+  announcements: { icon: "bullhorn-outline", color: "#D97706" }
+};
 
 export function NotificationsScreen() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -78,16 +96,24 @@ export function NotificationsScreen() {
             ) : null}
           </>
         }
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() => !item.isRead && handleMarkRead(item.id)}
-            className={`mb-3 rounded-[24px] p-4 shadow-soft shadow-slate-900/5 ${item.isRead ? "bg-white" : "bg-sky-50"}`}
-          >
-            <Text className="text-sm font-semibold text-slate-900">{item.title}</Text>
-            <Text className="mt-1 text-sm text-slate-600">{item.body}</Text>
-            <Text className="mt-2 text-xs text-slate-400">{new Date(item.createdAt).toLocaleString()}</Text>
-          </Pressable>
-        )}
+        renderItem={({ item }) => {
+          const config = TYPE_ICON[item.type] ?? TYPE_ICON.SYSTEM;
+          return (
+            <Pressable
+              onPress={() => !item.isRead && handleMarkRead(item.id)}
+              className={`mb-3 flex-row items-start rounded-[24px] p-4 shadow-soft shadow-slate-900/5 ${item.isRead ? "bg-white" : "bg-sky-50"}`}
+            >
+              <View className={`mr-3 h-10 w-10 items-center justify-center rounded-[14px] ${config.bg}`}>
+                <MaterialCommunityIcons name={config.icon} size={18} color={config.color} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-semibold text-slate-900">{item.title}</Text>
+                <Text className="mt-1 text-sm text-slate-600">{item.body}</Text>
+                <Text className="mt-2 text-xs text-slate-400">{new Date(item.createdAt).toLocaleString()}</Text>
+              </View>
+            </Pressable>
+          );
+        }}
         ListEmptyComponent={
           !isLoading ? <Text className="mb-4 text-sm text-muted">You're all caught up.</Text> : null
         }
@@ -102,12 +128,20 @@ export function NotificationsScreen() {
                   ["coachMessages", "Coach Messages"],
                   ["announcements", "Announcements"]
                 ] as const
-              ).map(([key, label]) => (
-                <View key={key} className="mb-3 flex-row items-center justify-between rounded-[20px] bg-white p-4 shadow-soft shadow-slate-900/5">
-                  <Text className="text-sm text-slate-800">{label}</Text>
-                  <Switch value={preferences[key]} onValueChange={() => togglePreference(key)} />
-                </View>
-              ))}
+              ).map(([key, label]) => {
+                const config = PREFERENCE_ICON[key];
+                return (
+                  <View key={key} className="mb-3 flex-row items-center justify-between rounded-[20px] bg-white p-4 shadow-soft shadow-slate-900/5">
+                    <View className="flex-row items-center">
+                      <View className="mr-3 h-9 w-9 items-center justify-center rounded-[12px] bg-slate-50">
+                        <MaterialCommunityIcons name={config.icon} size={16} color={config.color} />
+                      </View>
+                      <Text className="text-sm text-slate-800">{label}</Text>
+                    </View>
+                    <Switch value={preferences[key]} onValueChange={() => togglePreference(key)} />
+                  </View>
+                );
+              })}
             </>
           ) : null
         }

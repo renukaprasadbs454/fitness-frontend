@@ -1,5 +1,5 @@
 import { Text, View, Pressable } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 
 type Props = {
   title: string;

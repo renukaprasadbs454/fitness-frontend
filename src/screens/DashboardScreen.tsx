@@ -4,7 +4,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CompositeNavigationProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { LinearGradient } from "expo-linear-gradient";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { RootStackParamList, MainTabParamList } from "@/types/navigation";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StatCard } from "@/components/StatCard";
@@ -162,7 +162,9 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
       void loadTodaySteps(false);
       getActivityReport({ range: "weekly" }).then(setReport).catch(() => undefined);
       getBmiHistory({ limit: 1 }).then(({ items }) => setLatestBmi(items[0])).catch(() => undefined);
-      getUpcoming().then((items) => setUpcoming(items[0])).catch(() => undefined);
+      getUpcoming()
+        .then((items) => setUpcoming(items.find((item) => item.type === "APPOINTMENT") ?? items[0]))
+        .catch(() => undefined);
       getRecommendedWorkouts().then((data) => setRecommendedPlan(data.plans[0])).catch(() => undefined);
     }, [loadTodaySteps])
   );
@@ -255,8 +257,13 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
         ) : null}
       </Pressable>
 
-      <SectionHeader title="Recent Activity Feed" subtitle="Latest wins and updates" />
-      {(report?.recentActivity ?? []).map((item, index) => (
+      <SectionHeader
+        title="Recent Activity Feed"
+        subtitle="Latest wins and updates"
+        actionLabel="View all"
+        onPressAction={() => navigation.navigate("ActivityFeed")}
+      />
+      {(report?.recentActivity ?? []).slice(0, 5).map((item, index) => (
         <View key={`${item}-${index}`} className="mb-3 rounded-[24px] border border-white/80 bg-white p-4 shadow-soft shadow-slate-900/5">
           <Text className="text-sm leading-6 text-slate-700">{item}</Text>
         </View>

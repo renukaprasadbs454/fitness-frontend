@@ -1,4 +1,4 @@
-import { authedUpload } from "./httpClient";
+import { authedRequest, authedUpload } from "./httpClient";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
 
@@ -37,4 +37,8 @@ export async function uploadFile(uri: string, type: MediaType): Promise<Media> {
     file: { uri, name, mimeType }
   });
   return response.data;
+}
+
+export async function deleteMedia(mediaId: string): Promise<void> {
+  await authedRequest<ApiEnvelope<null>>({ path: `/uploads/${mediaId}`, method: "DELETE" });
 }

@@ -144,6 +144,7 @@ export type CustomWorkout = {
   categoryKey: WorkoutCategoryKey | null;
   createdAt: string;
   updatedAt: string;
+  assignedBy: { id: string; fullName: string } | null;
   exercises: CustomWorkoutExercise[];
 };
 
@@ -186,6 +187,37 @@ export async function createCustomWorkout(payload: CreateCustomWorkoutInput): Pr
 export async function deleteCustomWorkout(id: string): Promise<void> {
   await authedRequest<ApiEnvelope<null>>({
     path: `/custom-workouts/${id}`,
+    method: "DELETE"
+  });
+}
+
+// ── Workouts assigned to the current user by their coach ───────────────
+
+export type AssignedWorkoutPlan = {
+  id: string;
+  note: string | null;
+  scheduledAt: string | null;
+  createdAt: string;
+  plan: WorkoutPlan;
+  assignedByName: string;
+};
+
+export async function getAssignedWorkouts(): Promise<AssignedWorkoutPlan[]> {
+  const response = await authedRequest<ApiEnvelope<AssignedWorkoutPlan[]>>({ path: "/workouts/assigned" });
+  return response.data;
+}
+
+export async function updateAssignedWorkout(id: string, payload: { note?: string | null; scheduledAt?: string | null }): Promise<void> {
+  await authedRequest<ApiEnvelope<unknown>>({
+    path: `/workout-assignments/${id}`,
+    method: "PATCH",
+    body: payload
+  });
+}
+
+export async function deleteAssignedWorkout(id: string): Promise<void> {
+  await authedRequest<ApiEnvelope<null>>({
+    path: `/workout-assignments/${id}`,
     method: "DELETE"
   });
 }

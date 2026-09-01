@@ -64,3 +64,21 @@ export async function getActivityReport(params: { range?: "daily" | "weekly" | "
   });
   return response.data;
 }
+
+export type ActivityFeedItem = {
+  id: string;
+  type: string;
+  description: string;
+  createdAt: string;
+};
+
+export async function getActivityFeed(params: { page?: number; limit?: number } = {}) {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const response = await authedRequest<ApiEnvelope<ActivityFeedItem[]>>({
+    path: `/activity/feed${query.toString() ? `?${query}` : ""}`
+  });
+  return { items: response.data, meta: response.meta };
+}
