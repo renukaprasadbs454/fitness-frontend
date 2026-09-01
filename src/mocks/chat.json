@@ -1,6 +1,0 @@
-[
-  { "id": "1", "text": "Morning Bobby! Ready for your session today?", "sender": "coach", "time": "9:12 AM" },
-  { "id": "2", "text": "Absolutely. I also tracked my meals already.", "sender": "user", "time": "9:14 AM" },
-  { "id": "3", "text": "Perfect. Share a progress photo after the workout.", "sender": "coach", "time": "9:15 AM", "image": true },
-  { "id": "4", "text": "Voice note: keep your core braced during squats.", "sender": "coach", "time": "9:16 AM", "voice": true }
-]

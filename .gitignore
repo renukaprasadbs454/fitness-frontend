@@ -2,6 +2,7 @@ node_modules/
 .expo/
 .expo-shared/
 dist/
+dist_check/
 android/
 ios/
 .vscode/
@@ -26,7 +27,9 @@ pnpm-debug.log*
 *.jks
 *.p12
 *.pem
+credentials.json
 .env*
 .vscode-test/
 /.yarn/*
 /.pnp/*
+*.tsbuildinfo

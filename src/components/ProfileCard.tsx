@@ -1,17 +1,38 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import MaterialCommunityIcons from "@/components/Icon";
 
 type Props = {
   name: string;
   goal: string;
   weight: string;
   height: string;
+  profileImageUri?: string;
+  onEdit?: () => void;
 };
 
-export function ProfileCard({ name, goal, weight, height }: Props) {
+export function ProfileCard({ name, goal, weight, height, profileImageUri, onEdit }: Props) {
   return (
     <LinearGradient colors={["#0D1B2A", "#1D4ED8", "#06B6D4"]} className="rounded-[32px] p-5 shadow-card shadow-slate-900/10">
-      <View className="mb-4 h-16 w-16 rounded-full bg-white/15" />
+      {onEdit ? (
+        <Pressable
+          onPress={onEdit}
+          style={({ pressed }) => ({
+            transform: [{ scale: pressed ? 0.96 : 1 }]
+          })}
+          className="absolute right-5 top-5 z-10 h-10 w-10 items-center justify-center rounded-full bg-white/15"
+        >
+          <MaterialCommunityIcons name="pencil-outline" size={18} color="#FFFFFF" />
+        </Pressable>
+      ) : null}
+      <View className="mb-4 h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white/15">
+        {profileImageUri ? (
+          <Image source={{ uri: profileImageUri }} className="h-full w-full" contentFit="cover" transition={150} />
+        ) : (
+          <MaterialCommunityIcons name="account" size={28} color="#FFFFFF" />
+        )}
+      </View>
       <Text className="text-2xl font-bold text-white">{name}</Text>
       <Text className="mt-1 text-sm text-sky-100">{goal}</Text>
       <View className="mt-5 flex-row">

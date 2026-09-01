@@ -1,39 +1,431 @@
-import { ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
-import chat from "@/mocks/chat.json";
+import { Image } from "expo-image";
+import MaterialCommunityIcons from "@/components/Icon";
 import { ChatBubble } from "@/components/ChatBubble";
+import { useAppStore } from "@/store/appStore";
+import { getRooms, getMessages, sendTextMessage, sendImageMessage, markSeen, clearMessages, type ChatMessage, type ChatRoomSummary } from "@/services/chat.service";
+import { resolveMediaUrl } from "@/services/apiClient";
+import { RootStackParamList } from "@/types/navigation";
+import {
+  connectChatSocket,
+  disconnectChatSocket,
+  joinRoom,
+  onMessageNew,
+  onPresenceUpdate,
+  onTyping,
+  sendMessage as sendSocketMessage,
+  sendTyping,
+  isSocketConnected
+} from "@/services/chatSocket";
+import { pickImageFromLibrary } from "@/utils/imagePicker";
+import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { confirmAction, notify } from "@/utils/alerts";
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function isSameDay(a: string, b: string) {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+function formatDateLabel(iso: string) {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86400000);
+
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+
+  return date.toLocaleDateString([], {
+    month: "long",
+    day: "numeric",
+    year: date.getFullYear() !== today.getFullYear() ? "numeric" : undefined
+  });
+}
+
+function getInitial(name: string) {
+  return name.trim().charAt(0).toUpperCase() || "?";
+}
+
+type ListItem =
+  | { type: "date"; id: string; label: string }
+  | { type: "message"; id: string; message: ChatMessage; showAvatar: boolean; isLastInGroup: boolean };
+
+function buildListItems(messages: ChatMessage[]): ListItem[] {
+  const result: ListItem[] = [];
+
+  messages.forEach((message, index) => {
+    const prev = messages[index - 1];
+    const next = messages[index + 1];
+
+    if (!prev || !isSameDay(prev.createdAt, message.createdAt)) {
+      result.push({ type: "date", id: `date-${message.id}`, label: formatDateLabel(message.createdAt) });
+    }
+
+    const groupedWithPrev = !!prev && prev.senderId === message.senderId && isSameDay(prev.createdAt, message.createdAt);
+    const groupedWithNext = !!next && next.senderId === message.senderId && isSameDay(next.createdAt, message.createdAt);
+
+    result.push({
+      type: "message",
+      id: message.id,
+      message,
+      showAvatar: !groupedWithPrev,
+      isLastInGroup: !groupedWithNext
+    });
+  });
+
+  return result;
+}
+
+function TypingDots() {
+  const dots = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
+
+  useEffect(() => {
+    const animations = dots.map((value, index) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(index * 150),
+          Animated.timing(value, { toValue: 1, duration: 300, useNativeDriver: true }),
+          Animated.timing(value, { toValue: 0, duration: 300, useNativeDriver: true }),
+          Animated.delay((2 - index) * 150)
+        ])
+      )
+    );
+    animations.forEach((anim) => anim.start());
+    return () => animations.forEach((anim) => anim.stop());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <View className="flex-row items-center">
+      {dots.map((value, index) => (
+        <Animated.View
+          key={index}
+          style={{
+            height: 6,
+            width: 6,
+            borderRadius: 3,
+            marginRight: index < 2 ? 4 : 0,
+            backgroundColor: "#94A3B8",
+            opacity: value.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+            transform: [{ translateY: value.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }]
+          }}
+        />
+      ))}
+    </View>
+  );
+}
 
 export function ChatScreen() {
-  return (
-    <View className="flex-1 bg-[#EAF4FF]">
-      <LinearGradient colors={["#0D1B2A", "#1D4ED8"]} className="px-5 pb-5 pt-16">
-        <Text className="text-xl font-semibold text-white">Rahul Sharma</Text>
-        <Text className="mt-1 text-sm text-emerald-300">Online</Text>
-      </LinearGradient>
-      <ScrollView contentContainerClassName="px-4 pb-28 pt-4">
-        <View className="mb-4 self-center rounded-full bg-white/90 px-4 py-2">
-          <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-slate-500">Today</Text>
-        </View>
-        {chat.map((message) => (
-          <ChatBubble
-            key={message.id}
-            text={message.text}
-            sender={message.sender as "coach" | "user"}
-            time={message.time}
-            image={message.image}
-            voice={message.voice}
-          />
-        ))}
-        <View className="mt-2 self-start rounded-[22px] bg-white px-4 py-3 shadow-soft shadow-slate-900/5">
-          <Text className="text-sm text-slate-500">Rahul is typing...</Text>
-        </View>
-      </ScrollView>
-      <View className="absolute bottom-0 left-0 right-0 flex-row items-center border-t border-white/80 bg-white px-4 py-4">
-        <View className="mr-3 h-12 flex-1 justify-center rounded-full bg-slate-100 px-4">
-          <Text className="text-slate-400">Type a message</Text>
-        </View>
-        <View className="h-12 w-12 rounded-full bg-primary" />
+  const authUser = useAppStore((state) => state.authUser);
+  const accessToken = useAppStore((state) => state.authSession?.accessToken);
+  const currentUserId = authUser?.id;
+  const isCoach = authUser?.role === "COACH";
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const [room, setRoom] = useState<ChatRoomSummary>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isOtherTyping, setIsOtherTyping] = useState(false);
+  const [isOnline, setIsOnline] = useState(false);
+  const [isSendingImage, setIsSendingImage] = useState(false);
+  const listRef = useRef<FlatList<ListItem>>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+
+      (async () => {
+        const rooms = await getRooms().catch(() => []);
+        if (cancelled) return;
+
+        const activeRoom = rooms[0];
+        setRoom(activeRoom);
+
+        if (!activeRoom) {
+          setIsLoading(false);
+          return;
+        }
+
+        const { items } = await getMessages(activeRoom.id).catch(() => ({ items: [] as ChatMessage[] }));
+        if (cancelled) return;
+        setMessages(items);
+        setIsLoading(false);
+        markSeen(activeRoom.id).catch(() => undefined);
+
+        if (accessToken) {
+          connectChatSocket(accessToken);
+          joinRoom(activeRoom.id);
+        }
+      })();
+
+      return () => {
+        cancelled = true;
+        disconnectChatSocket();
+      };
+    }, [accessToken])
+  );
+
+  useEffect(() => {
+    if (!room) return;
+
+    const offMessage = onMessageNew((message) => {
+      if (message.roomId !== room.id) return;
+      setMessages((current) => [...current, message]);
+      markSeen(room.id).catch(() => undefined);
+    });
+
+    const offTyping = onTyping((payload) => {
+      if (payload.roomId !== room.id || payload.userId === currentUserId) return;
+      setIsOtherTyping(payload.isTyping);
+    });
+
+    const offPresence = onPresenceUpdate((payload) => {
+      if (payload.userId === room.participant.id) {
+        setIsOnline(payload.online);
+      }
+    });
+
+    return () => {
+      offMessage?.();
+      offTyping?.();
+      offPresence?.();
+    };
+  }, [room, currentUserId]);
+
+  const listItems = useMemo(() => buildListItems(messages), [messages]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToEnd({ animated: true });
+    }, 80);
+
+    return () => clearTimeout(timer);
+  }, [listItems, isOtherTyping]);
+
+  const handleChangeDraft = (text: string) => {
+    setDraft(text);
+
+    if (!room) return;
+    sendTyping(room.id, true);
+    clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => sendTyping(room.id, false), 1500);
+  };
+
+  const handleSend = async () => {
+    const trimmed = draft.trim();
+
+    if (!trimmed || !room) {
+      return;
+    }
+
+    setDraft("");
+    sendTyping(room.id, false);
+
+    if (isSocketConnected()) {
+      const ack = await sendSocketMessage(room.id, trimmed);
+      if (ack.ok && ack.message) {
+        setMessages((current) => [...current, ack.message!]);
+        return;
+      }
+    }
+
+    try {
+      const message = await sendTextMessage(room.id, trimmed);
+      setMessages((current) => [...current, message]);
+    } catch {
+      // Best-effort — leave the draft cleared; the user can retype if this failed.
+    }
+  };
+
+  const handleClearChat = () => {
+    if (!room) return;
+
+    confirmAction(
+      "Clear chat?",
+      "This clears the conversation on your side only — it stays visible for the other person.",
+      async () => {
+        try {
+          await clearMessages(room.id);
+          setMessages([]);
+        } catch {
+          notify("Unable to clear chat", "Please try again.");
+        }
+      },
+      "Clear"
+    );
+  };
+
+  const handleAttachImage = async () => {
+    if (!room) return;
+    const uri = await pickImageFromLibrary();
+    if (!uri) return;
+
+    setIsSendingImage(true);
+
+    try {
+      const message = await sendImageMessage(room.id, uri);
+      setMessages((current) => [...current, message]);
+    } catch {
+      // Best-effort — image upload failures are non-fatal to the chat flow.
+    } finally {
+      setIsSendingImage(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#EAF4FF]">
+        <ActivityIndicator color="#2563EB" />
       </View>
-    </View>
+    );
+  }
+
+  if (!room) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#EAF4FF] px-8">
+        <MaterialCommunityIcons name="chat-outline" size={48} color="#94A3B8" />
+        <Text className="mt-3 text-center text-base text-slate-600">No conversations yet.</Text>
+        {isCoach ? (
+          <Text className="mt-2 text-center text-sm text-muted">Clients you book sessions with will appear here.</Text>
+        ) : (
+          <>
+            <Text className="mt-2 mb-4 text-center text-sm text-muted">You can start a conversation anytime — find a coach or open a new chat.</Text>
+            <Pressable onPress={() => navigation.navigate("Coaches")} className="rounded-full bg-primary px-5 py-3">
+              <Text className="font-semibold text-white">Find a Coach</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+    );
+  }
+
+  const participantAvatarUrl = resolveMediaUrl(room.participant.avatarUrl);
+  const participantInitial = getInitial(room.participant.name);
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 bg-[#EAF4FF]">
+      <View className={`flex-1 bg-[#EAF4FF] ${WEB_CONTAINED_2XL}`}>
+        <LinearGradient colors={["#0D1B2A", "#1D4ED8"]} className="flex-row items-center px-5 pb-5 pt-16">
+          <View className="relative mr-3">
+            <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/15">
+              {participantAvatarUrl ? (
+                <Image source={{ uri: participantAvatarUrl }} className="h-full w-full" contentFit="cover" />
+              ) : (
+                <Text className="text-base font-bold text-white">{participantInitial}</Text>
+              )}
+            </View>
+            <View
+              className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-[#0D1B2A] ${isOnline ? "bg-emerald-400" : "bg-slate-500"}`}
+            />
+          </View>
+          <View className="flex-1">
+            <Text className="text-xl font-semibold text-white">{room.participant.name}</Text>
+            <Text className={`mt-0.5 text-sm ${isOnline ? "text-emerald-300" : "text-slate-300"}`}>{isOnline ? "Online" : "Offline"}</Text>
+          </View>
+          <Pressable
+            onPress={handleClearChat}
+            hitSlop={8}
+            accessibilityLabel="Clear chat"
+            className="h-10 w-10 items-center justify-center rounded-full bg-white/10"
+          >
+            <MaterialCommunityIcons name="delete-sweep-outline" size={20} color="#FFFFFF" />
+          </Pressable>
+        </LinearGradient>
+        <FlatList
+          ref={listRef}
+          contentContainerClassName="px-4 pb-28 pt-4"
+          data={listItems}
+          keyExtractor={(item) => item.id}
+          windowSize={10}
+          maxToRenderPerBatch={12}
+          initialNumToRender={20}
+          removeClippedSubviews
+          onScrollToIndexFailed={() => undefined}
+          renderItem={({ item }) => {
+            if (item.type === "date") {
+              return (
+                <View className="mb-4 mt-2 self-center rounded-full bg-white/90 px-4 py-2">
+                  <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-slate-500">{item.label}</Text>
+                </View>
+              );
+            }
+
+            const { message, showAvatar, isLastInGroup } = item;
+
+            return (
+              <ChatBubble
+                text={message.body ?? undefined}
+                sender={message.senderId === currentUserId ? "user" : "coach"}
+                time={formatTime(message.createdAt)}
+                imageUrl={resolveMediaUrl(message.imageUrl)}
+                status={message.status}
+                avatarUrl={participantAvatarUrl}
+                avatarInitial={participantInitial}
+                showAvatar={showAvatar}
+                isLastInGroup={isLastInGroup}
+              />
+            );
+          }}
+          ListFooterComponent={
+            isOtherTyping ? (
+              <View className="mt-1 flex-row items-center">
+                <View className="mr-2 w-7 items-center justify-center">
+                  <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-slate-200">
+                    {participantAvatarUrl ? (
+                      <Image source={{ uri: participantAvatarUrl }} className="h-full w-full" contentFit="cover" />
+                    ) : (
+                      <Text className="text-xs font-bold text-slate-500">{participantInitial}</Text>
+                    )}
+                  </View>
+                </View>
+                <View className="rounded-[24px] bg-white px-4 py-3.5 shadow-soft shadow-slate-900/5" style={{ borderBottomLeftRadius: 6 }}>
+                  <TypingDots />
+                </View>
+              </View>
+            ) : null
+          }
+        />
+        <View className="absolute bottom-0 left-0 right-0 flex-row items-end border-t border-white/80 bg-white px-4 py-3">
+          <Pressable
+            onPress={handleAttachImage}
+            disabled={isSendingImage}
+            className="mb-1 mr-2 h-11 w-11 items-center justify-center rounded-full bg-slate-100"
+            style={{ opacity: isSendingImage ? 0.6 : 1 }}
+          >
+            {isSendingImage ? <ActivityIndicator size="small" color="#475569" /> : <MaterialCommunityIcons name="image-outline" size={22} color="#475569" />}
+          </Pressable>
+          <TextInput
+            value={draft}
+            onChangeText={handleChangeDraft}
+            placeholder="Type a message"
+            placeholderTextColor="#94A3B8"
+            multiline
+            className="mr-3 flex-1 rounded-[22px] bg-slate-100 px-4 py-3 text-base text-slate-900"
+            style={{ maxHeight: 120 }}
+            returnKeyType="default"
+          />
+          <Pressable
+            onPress={handleSend}
+            disabled={!draft.trim()}
+            style={({ pressed }) => ({
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+              opacity: draft.trim() ? 1 : 0.65
+            })}
+            className="mb-1 h-11 w-11 items-center justify-center rounded-full bg-primary"
+          >
+            <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
