@@ -5,7 +5,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { ChatBubble } from "@/components/ChatBubble";
 import { useAppStore } from "@/store/appStore";
 import { getRooms, getMessages, sendTextMessage, sendImageMessage, markSeen, clearMessages, type ChatMessage, type ChatRoomSummary } from "@/services/chat.service";

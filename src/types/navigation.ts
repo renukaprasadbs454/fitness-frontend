@@ -23,6 +23,10 @@ export type RootStackParamList = {
   Booking: { coachId?: string } | undefined;
   GoogleCalendarPreview: undefined;
   Activity: undefined;
+  ActivityFeed: undefined;
+  Privacy: undefined;
+  PaymentMethods: undefined;
+  HelpCenter: undefined;
   Coaches: undefined;
   CoachDetail: { coachId: string };
   Notifications: undefined;

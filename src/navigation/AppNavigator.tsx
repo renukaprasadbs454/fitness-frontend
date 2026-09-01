@@ -1,4 +1,4 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,6 +30,10 @@ import { TransformationSessionDetailScreen } from "@/screens/TransformationSessi
 import { BookingScreen } from "@/screens/BookingScreen";
 import { GoogleCalendarPreview } from "@/screens/GoogleCalendarPreview";
 import { ActivityScreen } from "@/screens/ActivityScreen";
+import { ActivityFeedScreen } from "@/screens/ActivityFeedScreen";
+import { PrivacyScreen } from "@/screens/PrivacyScreen";
+import { PaymentMethodsScreen } from "@/screens/PaymentMethodsScreen";
+import { HelpCenterScreen } from "@/screens/HelpCenterScreen";
 import { CoachesScreen } from "@/screens/CoachesScreen";
 import { CoachDetailScreen } from "@/screens/CoachDetailScreen";
 import { NotificationsScreen } from "@/screens/NotificationsScreen";
@@ -111,6 +115,10 @@ export function AppNavigator() {
       <Stack.Screen name="CreateCustomWorkout" component={CreateCustomWorkoutScreen} />
       <Stack.Screen name="CustomWorkoutDetails" component={CustomWorkoutDetailsScreen} />
       <Stack.Screen name="Activity" component={ActivityScreen} />
+      <Stack.Screen name="ActivityFeed" component={ActivityFeedScreen} />
+      <Stack.Screen name="Privacy" component={PrivacyScreen} />
+      <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
+      <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
       <Stack.Screen name="Coaches" component={CoachesScreen} />
       <Stack.Screen name="CoachDetail" component={CoachDetailScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />

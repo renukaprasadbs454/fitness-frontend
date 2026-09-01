@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import * as Crypto from "expo-crypto";
 import { ChartCard } from "@/components/ChartCard";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -20,7 +20,9 @@ import {
   type ProgressPhotoSession,
   type ProgressReport
 } from "@/services/progress.service";
+import { deleteMedia } from "@/services/media.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import { confirmAction, notify } from "@/utils/alerts";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type UiAngle = "front" | "back" | "left" | "right";
@@ -114,6 +116,25 @@ export function ProgressTrackerScreen() {
 
   const handleStartNewSet = () => {
     setActiveSessionId(Crypto.randomUUID());
+  };
+
+  const handleDeleteActiveSet = () => {
+    if (!activeSession) return;
+
+    confirmAction(
+      "Delete this photo set?",
+      "This permanently removes the Front, Left, Right, and Back photos in this set. This can't be undone.",
+      async () => {
+        try {
+          await Promise.all(activeSession.photos.map((photo) => deleteMedia(photo.id)));
+          await loadSessions();
+          setActiveSessionId(Crypto.randomUUID());
+        } catch (err) {
+          notify("Unable to delete", getAuthErrorMessage(err, "Something went wrong. Try again."));
+        }
+      },
+      "Delete"
+    );
   };
 
   return (
@@ -211,12 +232,18 @@ export function ProgressTrackerScreen() {
           />
         </View>
         {Object.keys(activePhotosByAngle).length > 0 ? (
-          <Pressable
-            onPress={handleStartNewSet}
-            className="mb-6 self-start rounded-full border border-primary bg-white px-5 py-3"
-          >
-            <Text className="text-sm font-semibold text-primary">+ Add New Set</Text>
-          </Pressable>
+          <View className="mb-6 flex-row flex-wrap gap-3">
+            <Pressable onPress={handleStartNewSet} className="self-start rounded-full border border-primary bg-white px-5 py-3">
+              <Text className="text-sm font-semibold text-primary">+ Add New Set</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleDeleteActiveSet}
+              className="flex-row items-center self-start rounded-full border border-red-200 bg-white px-5 py-3"
+            >
+              <MaterialCommunityIcons name="trash-can-outline" size={14} color="#DC2626" />
+              <Text className="ml-2 text-sm font-semibold text-red-600">Delete All</Text>
+            </Pressable>
+          </View>
         ) : null}
 
         {report ? (

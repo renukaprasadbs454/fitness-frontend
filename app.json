@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "FitNerve",
-    "slug": "suditishekar",
+    "slug": "fitnerve",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -32,7 +32,8 @@
           "android": {
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "usesCleartextTraffic": true
           }
         }
       ],
@@ -40,9 +41,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "f96e9aa7-dbec-45bb-86d4-9596e6dc9966"
+        "projectId": "0b49ed85-47df-402d-9c39-b91c24f63991"
       }
     },
-    "owner": "kwiko-technologies-and-solutions-pvt-lmt"
+    "owner": "suhaszs-team"
   }
 }

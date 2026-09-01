@@ -1,6 +1,6 @@
 # Fit Nerve
 
-Fit Nerve is an Expo-powered React Native experience that uses `nativewind`, `zustand`, and the Expo navigation stack to deliver a cross-platform fitness companion for users and coaches. It talks to the [FitNerve backend](../merged-backend-final-phase%203) over REST and Socket.IO.
+Fit Nerve is an Expo-powered React Native experience that uses `nativewind`, `zustand`, and the Expo navigation stack to deliver a cross-platform fitness companion for users and coaches. It talks to the [FitNerve backend](../fitness-backend-final-phase%203) over REST and Socket.IO.
 
 ## Getting started
 
@@ -30,11 +30,13 @@ Fit Nerve is an Expo-powered React Native experience that uses `nativewind`, `zu
 - `src/types/` — shared TypeScript types (e.g. navigation param lists).
 - `src/utils/` — cross-cutting helpers (alerts, responsive layout, image picking).
 - `src/mocks/` — local fixture data used before an endpoint is wired to the real backend.
-- `assets/`, `images/` — fonts, icons, and workout category artwork bundled into the app.
+- `src/components/Icon.tsx` — icon component used app-wide; maps MDI-style names (`"chevron-left"`, `"dumbbell"`, ...) to `lucide-react-native` SVG icons. Add new names to its `ICON_MAP` rather than importing `@expo/vector-icons` directly — the map keeps every call site type-checked against the names it actually supports.
+- `assets/`, `images/` — app logo, splash artwork, and workout category images bundled into the app.
 - `global.css` + `tailwind.config.js` — global styling powered by NativeWind/TailwindCSS.
 
 ## Notes
 
 - The project uses Metro overrides defined in `package.json` to pin compatible metro packages.
+- Icons are SVG-based (`lucide-react-native`), not a bundled font — this was a deliberate switch away from `@expo/vector-icons`' `MaterialCommunityIcons.ttf`, which rendered fine in dev but came up blank in EAS-built APKs regardless of runtime (`useFonts`) or static (`expo-font` config plugin) font loading.
 - Keep `.expo`, `dist`, `dist_check`, and `node_modules` out of source control (covered by `.gitignore`).
 - Never commit `.env` — it holds the backend base URL and any device-specific overrides.

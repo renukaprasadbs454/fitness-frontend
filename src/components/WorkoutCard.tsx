@@ -1,5 +1,5 @@
 import { Image, Pressable, Text, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { getWorkoutImage } from "@/utils/workoutImages";
 
@@ -11,10 +11,12 @@ type Props = {
   accent: string;
   category?: string;
   imageUrl?: string | null;
+  tag?: string;
+  note?: string | null;
   onPress?: () => void;
 };
 
-export function WorkoutCard({ title, description, duration, difficulty, accent, category, imageUrl, onPress }: Props) {
+export function WorkoutCard({ title, description, duration, difficulty, accent, category, imageUrl, tag, note, onPress }: Props) {
   const localImageConfig = getWorkoutImage(category || title);
 
   return (
@@ -61,6 +63,17 @@ export function WorkoutCard({ title, description, duration, difficulty, accent, 
       )}
 
       <View className="p-5">
+        {tag ? (
+          <View className="mb-2 flex-row items-center self-start rounded-full bg-blue-50 px-3 py-1">
+            <MaterialCommunityIcons name="account-heart" size={12} color="#2563EB" />
+            <Text className="ml-1 text-xs font-semibold text-primary">{tag}</Text>
+          </View>
+        ) : null}
+        {note ? (
+          <View className="mb-3 rounded-2xl bg-primary/5 px-3.5 py-2.5">
+            <Text className="text-sm leading-5 text-text">{note}</Text>
+          </View>
+        ) : null}
         <Text className="text-2xl font-bold tracking-tight text-text">{title}</Text>
         <Text className="mt-2 text-sm leading-6 text-muted">{description}</Text>
         <View className="mt-4 flex-row items-center justify-between">

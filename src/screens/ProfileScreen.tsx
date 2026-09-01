@@ -1,7 +1,7 @@
 import { ScrollView, Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
@@ -16,6 +16,14 @@ import { getMyCoachProfile, type Coach } from "@/services/coach.service";
 const achievements = ["30-day consistency streak", "4kg weight loss", "12 completed coach sessions"];
 const userSettings = ["Notifications", "Privacy", "Payment Methods", "Help Center"];
 const coachSettings = ["Notifications", "Privacy", "Payout Details", "Help Center"];
+
+const SETTINGS_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
+  Notifications: { icon: "bell-outline", bg: "bg-sky-50", color: "#0EA5E9" },
+  Privacy: { icon: "shield-lock-outline", bg: "bg-emerald-50", color: "#22C55E" },
+  "Payment Methods": { icon: "credit-card-outline", bg: "bg-violet-50", color: "#7C3AED" },
+  "Payout Details": { icon: "bank-outline", bg: "bg-violet-50", color: "#7C3AED" },
+  "Help Center": { icon: "help-circle-outline", bg: "bg-amber-50", color: "#D97706" }
+};
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -86,15 +94,31 @@ export function ProfileScreen() {
       )}
 
       <SectionHeader title="Settings" />
-      {settings.map((item) => (
-        <Pressable
-          key={item}
-          onPress={() => item === "Notifications" && navigation.navigate("Notifications")}
-          className="mb-3 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5"
-        >
-          <Text className="text-sm text-slate-700">{item}</Text>
-        </Pressable>
-      ))}
+      {settings.map((item) => {
+        const config = SETTINGS_ICON[item];
+        return (
+          <Pressable
+            key={item}
+            onPress={() => {
+              if (item === "Notifications") navigation.navigate("Notifications");
+              else if (item === "Privacy") navigation.navigate("Privacy");
+              else if (item === "Payment Methods") navigation.navigate("PaymentMethods");
+              else if (item === "Help Center") navigation.navigate("HelpCenter");
+            }}
+            className="mb-3 flex-row items-center justify-between rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5"
+          >
+            <View className="flex-row items-center">
+              {config ? (
+                <View className={`mr-3 h-10 w-10 items-center justify-center rounded-[14px] ${config.bg}`}>
+                  <MaterialCommunityIcons name={config.icon} size={18} color={config.color} />
+                </View>
+              ) : null}
+              <Text className="text-sm text-slate-700">{item}</Text>
+            </View>
+            {item === "Payout Details" ? null : <MaterialCommunityIcons name="chevron-right" size={20} color="#CBD5E1" />}
+          </Pressable>
+        );
+      })}
 
       <PrimaryButton
         title="Logout"

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, SectionList, Text, TextInput, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppointmentCard } from "@/components/AppointmentCard";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -202,11 +202,7 @@ export function AppointmentsScreen() {
           onReschedule={section.key === "upcoming" ? () => handleReschedule(item) : undefined}
           onCancel={section.key === "upcoming" ? () => handleCancel(item) : undefined}
           onModify={section.key === "past" ? () => openModify(item) : undefined}
-          onDelete={
-            section.key === "past" && (item.status === "COMPLETED" || item.status === "CANCELLED")
-              ? () => handleDelete(item)
-              : undefined
-          }
+          onDelete={section.key === "past" ? () => handleDelete(item) : undefined}
         />
       )}
       ListFooterComponent={
