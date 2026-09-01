@@ -11,6 +11,7 @@ export type RootStackParamList = {
   ResetPassword: { email: string; code: string };
   EditProfile: undefined;
   CoachProfile: undefined;
+  AssignWorkout: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   BMICalculator: undefined;
   CalorieCalculator: undefined;

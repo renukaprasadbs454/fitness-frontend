@@ -97,6 +97,7 @@ const ICON_MAP = {
   "check-circle-outline": CheckCircle2,
   "check-decagram": BadgeCheck,
   "close-circle-outline": XCircle,
+  "close-circle": XCircle,
   "account-tie": UserRound,
   google: Link2,
   "calendar-refresh-outline": CalendarSync,
