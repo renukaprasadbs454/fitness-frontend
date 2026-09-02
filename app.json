@@ -1,28 +1,37 @@
 {
   "expo": {
     "name": "FitNerve",
-    "slug": "suditishekar",
+    "slug": "fitnerve",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+
     "splash": {
       "backgroundColor": "#0F172A"
     },
+
     "assetBundlePatterns": [
       "**/*"
     ],
+
     "ios": {
       "supportsTablet": true
     },
+
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0F172A"
       },
-      "package": "com.fitnerve.app"
+      "package": "com.fitnerve.app",
+      "permissions": [
+        "android.permission.health.READ_STEPS"
+      ]
     },
+
     "web": {
       "bundler": "metro"
     },
+
     "plugins": [
       "expo-secure-store",
       "react-native-health-connect",
@@ -30,19 +39,22 @@
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36,
-            "minSdkVersion": 26
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "minSdkVersion": 26,
+            "usesCleartextTraffic": true
           }
         }
       ],
       "expo-video"
     ],
+
     "extra": {
       "eas": {
-        "projectId": "f96e9aa7-dbec-45bb-86d4-9596e6dc9966"
+        "projectId": "0b49ed85-47df-402d-9c39-b91c24f63991"
       }
     },
-    "owner": "kwiko-technologies-and-solutions-pvt-lmt"
+
+    "owner": "suhaszs-team"
   }
 }
