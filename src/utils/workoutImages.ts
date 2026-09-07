@@ -1,4 +1,4 @@
-import { ImageSourcePropType } from "react-native";
+﻿import { ImageSourcePropType } from "react-native";
 
 export type WorkoutImageConfig = {
   image: ImageSourcePropType;
@@ -66,3 +66,4 @@ export function getWorkoutImage(categoryOrTitle?: string | null): WorkoutImageCo
 
   return null;
 }
+

@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+﻿import { Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
 export async function pickImageFromLibrary() {
@@ -22,4 +22,5 @@ export async function pickImageFromLibrary() {
 
   return result.assets[0].uri;
 }
+
 

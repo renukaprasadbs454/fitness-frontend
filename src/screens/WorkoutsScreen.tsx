@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+﻿import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Text } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -69,3 +69,4 @@ export function WorkoutsScreen() {
     />
   );
 }
+

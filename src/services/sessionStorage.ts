@@ -1,4 +1,4 @@
-import * as SecureStore from "expo-secure-store";
+﻿import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import type { AuthSession } from "./auth.service";
@@ -56,3 +56,4 @@ export async function saveAuthSession(session: AuthSession) {
 export async function clearAuthSession() {
   await deleteRawValue(AUTH_SESSION_KEY);
 }
+

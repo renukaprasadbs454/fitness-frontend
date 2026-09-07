@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+﻿import { Platform } from "react-native";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -197,3 +197,4 @@ export function resolveMediaUrl(url: string | null | undefined): string | undefi
   if (/^https?:\/\//i.test(url)) return url;
   return `${getApiOrigin()}${url.startsWith("/") ? "" : "/"}${url}`;
 }
+

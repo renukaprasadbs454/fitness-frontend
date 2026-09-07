@@ -1,4 +1,4 @@
-export const FITNESS_GOAL_OPTIONS = [
+﻿export const FITNESS_GOAL_OPTIONS = [
   "Lose Weight",
   "Gain Weight",
   "Lose Fat",
@@ -32,3 +32,4 @@ export function buildGoalSummary(fitnessGoals: string[]) {
 
   return `${fitnessGoals[0]}, ${fitnessGoals[1]} +${fitnessGoals.length - 2} more`;
 }
+

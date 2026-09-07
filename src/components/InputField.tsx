@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+﻿import { ReactNode } from "react";
 import { Text, TextInput, TextInputProps, View } from "react-native";
 
 type Props = TextInputProps & {
@@ -27,3 +27,4 @@ export function InputField({ label, placeholder, value, errorMessage, rightAdorn
     </View>
   );
 }
+

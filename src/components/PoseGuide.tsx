@@ -1,4 +1,4 @@
-import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+﻿import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 type Props = {
   angle: "front" | "back" | "left" | "right";
@@ -53,3 +53,4 @@ export function PoseGuide({ angle }: Props) {
     </Svg>
   );
 }
+

@@ -1,4 +1,4 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+﻿import MaterialCommunityIcons from "@/components/Icon";
 import { Text, View } from "react-native";
 
 type Props = {
@@ -23,3 +23,4 @@ export function MetricCard({ title, value, icon, accent }: Props) {
     </View>
   );
 }
+

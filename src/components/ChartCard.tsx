@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+﻿import { Text, View } from "react-native";
 import Svg, { Path, Polyline } from "react-native-svg";
 
 type Props = {
@@ -32,3 +32,4 @@ export function ChartCard({ title, points, color }: Props) {
     </View>
   );
 }
+

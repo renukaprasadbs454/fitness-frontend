@@ -1,4 +1,4 @@
-import { ScrollView, Pressable, Text, View } from "react-native";
+﻿import { ScrollView, Pressable, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
@@ -89,3 +89,4 @@ export function ProfileScreen() {
     </ScrollView>
   );
 }
+

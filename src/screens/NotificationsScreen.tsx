@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+﻿import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Switch, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { BackButton } from "@/components/BackButton";
@@ -115,3 +115,4 @@ export function NotificationsScreen() {
     </SafeAreaView>
   );
 }
+

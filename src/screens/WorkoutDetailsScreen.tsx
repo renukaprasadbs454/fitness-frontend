@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { RootStackParamList } from "@/types/navigation";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -332,3 +332,4 @@ export function WorkoutDetailsScreen() {
     </SafeAreaView>
   );
 }
+

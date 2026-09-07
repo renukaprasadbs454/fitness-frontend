@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
@@ -97,3 +97,4 @@ export function VerifyOtpScreen({ navigation, route }: Props) {
     </AuthScreenLayout>
   );
 }
+

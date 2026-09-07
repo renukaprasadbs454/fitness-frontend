@@ -1,4 +1,4 @@
-import { create } from "zustand";
+﻿import { create } from "zustand";
 import { buildGoalSummary } from "@/constants/profile";
 import {
   getAuthErrorMessage,
@@ -300,3 +300,4 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null });
   }
 }));
+

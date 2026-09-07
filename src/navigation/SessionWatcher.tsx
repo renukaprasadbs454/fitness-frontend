@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef } from "react";
 import type { NavigationContainerRefWithCurrent } from "@react-navigation/native";
 import { useAppStore } from "@/store/appStore";
 import type { RootStackParamList } from "@/types/navigation";
@@ -29,3 +29,4 @@ export function SessionWatcher({ navigationRef }: Props) {
 
   return null;
 }
+

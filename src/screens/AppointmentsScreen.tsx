@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+﻿import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, SectionList, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppointmentCard } from "@/components/AppointmentCard";
@@ -132,3 +132,4 @@ export function AppointmentsScreen() {
     />
   );
 }
+

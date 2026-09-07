@@ -1,4 +1,4 @@
-import { authedRequest } from "./httpClient";
+﻿import { authedRequest } from "./httpClient";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
 type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
@@ -54,3 +54,4 @@ export async function getCalorieHistory(params: { page?: number; limit?: number 
   });
   return { items: response.data, meta: response.meta };
 }
+

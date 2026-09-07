@@ -1,4 +1,4 @@
-import { ApiError, requestJson, uploadMultipart, type RequestJsonOptions, type UploadMultipartOptions } from "./apiClient";
+﻿import { ApiError, requestJson, uploadMultipart, type RequestJsonOptions, type UploadMultipartOptions } from "./apiClient";
 import { refreshSession } from "./auth.service";
 import type { useAppStore as UseAppStore } from "@/store/appStore";
 
@@ -101,3 +101,4 @@ export async function authedUpload<T>(opts: Omit<UploadMultipartOptions, "access
     throw error;
   }
 }
+

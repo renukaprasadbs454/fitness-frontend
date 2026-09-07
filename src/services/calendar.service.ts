@@ -1,4 +1,4 @@
-import { authedRequest } from "./httpClient";
+﻿import { authedRequest } from "./httpClient";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
 
@@ -16,3 +16,4 @@ export async function getUpcoming(): Promise<UpcomingCalendarItem[]> {
   const response = await authedRequest<ApiEnvelope<UpcomingCalendarItem[]>>({ path: "/calendar/upcoming" });
   return response.data;
 }
+

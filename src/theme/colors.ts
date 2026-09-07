@@ -1,4 +1,4 @@
-export const colors = {
+﻿export const colors = {
   primary: "#2563EB",
   secondary: "#06B6D4",
   success: "#22C55E",
@@ -10,3 +10,4 @@ export const colors = {
   danger: "#F97316",
   warning: "#F59E0B"
 };
+

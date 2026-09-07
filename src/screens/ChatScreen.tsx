@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { ChatBubble } from "@/components/ChatBubble";
 import { useAppStore } from "@/store/appStore";
 import { getRooms, getMessages, sendTextMessage, sendImageMessage, markSeen, type ChatMessage, type ChatRoomSummary } from "@/services/chat.service";
@@ -242,3 +242,4 @@ export function ChatScreen() {
     </KeyboardAvoidingView>
   );
 }
+

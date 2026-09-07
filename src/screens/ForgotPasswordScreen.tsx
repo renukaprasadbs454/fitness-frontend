@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
@@ -67,3 +67,4 @@ export function ForgotPasswordScreen({ navigation }: Props) {
     </AuthScreenLayout>
   );
 }
+

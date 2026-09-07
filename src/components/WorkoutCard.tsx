@@ -1,5 +1,5 @@
-import { Image, Pressable, Text, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+﻿import { Image, Pressable, Text, View } from "react-native";
+import MaterialCommunityIcons from "@/components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { getWorkoutImage } from "@/utils/workoutImages";
 
@@ -75,3 +75,4 @@ export function WorkoutCard({ title, description, duration, difficulty, accent, 
     </Pressable>
   );
 }
+

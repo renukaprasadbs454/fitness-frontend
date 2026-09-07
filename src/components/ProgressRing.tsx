@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
@@ -59,4 +59,5 @@ export function ProgressRing({ percentage, size = 80, strokeWidth = 8 }: Props) 
     </View>
   );
 }
+
 

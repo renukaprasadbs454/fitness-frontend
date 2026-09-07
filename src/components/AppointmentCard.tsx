@@ -1,4 +1,4 @@
-import { Text, View, Pressable } from "react-native";
+﻿import { Text, View, Pressable } from "react-native";
 
 type Props = {
   title: string;
@@ -62,3 +62,4 @@ export function AppointmentCard({
     </View>
   );
 }
+

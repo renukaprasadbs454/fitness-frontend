@@ -1,4 +1,4 @@
-import { authedRequest, authedUpload } from "./httpClient";
+﻿import { authedRequest, authedUpload } from "./httpClient";
 import type { Media } from "./media.service";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
@@ -70,3 +70,4 @@ export async function getProgressReport(params: { range?: "weekly" | "monthly" }
   });
   return response.data;
 }
+

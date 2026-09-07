@@ -1,4 +1,4 @@
-import { NavigatorScreenParams } from "@react-navigation/native";
+﻿import { NavigatorScreenParams } from "@react-navigation/native";
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -31,3 +31,4 @@ export type MainTabParamList = {
   Appointments: undefined;
   Profile: undefined;
 };
+

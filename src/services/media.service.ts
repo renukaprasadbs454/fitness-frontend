@@ -1,4 +1,4 @@
-import { authedUpload } from "./httpClient";
+﻿import { authedUpload } from "./httpClient";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
 
@@ -38,3 +38,4 @@ export async function uploadFile(uri: string, type: MediaType): Promise<Media> {
   });
   return response.data;
 }
+

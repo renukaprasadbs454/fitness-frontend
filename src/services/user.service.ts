@@ -1,4 +1,4 @@
-import { authedRequest } from "./httpClient";
+﻿import { authedRequest } from "./httpClient";
 import type { AuthUser } from "./auth.service";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
@@ -25,3 +25,4 @@ export async function updateMe(payload: UpdateProfilePayload): Promise<AuthUser>
   });
   return response.data;
 }
+

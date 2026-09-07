@@ -1,4 +1,4 @@
-import { Linking, Platform } from "react-native";
+﻿import { Linking, Platform } from "react-native";
 import {
   SdkAvailabilityStatus,
   aggregateGroupByPeriod,

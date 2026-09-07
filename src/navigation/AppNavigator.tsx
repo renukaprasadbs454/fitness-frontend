@@ -1,4 +1,4 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+﻿import MaterialCommunityIcons from "@/components/Icon";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -100,3 +100,4 @@ export function AppNavigator() {
     </Stack.Navigator>
   );
 }
+

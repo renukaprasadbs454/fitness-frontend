@@ -1,6 +1,6 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
@@ -133,3 +133,4 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
     </AuthScreenLayout>
   );
 }
+

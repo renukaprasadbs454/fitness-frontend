@@ -1,4 +1,4 @@
-import { authedRequest } from "./httpClient";
+﻿import { authedRequest } from "./httpClient";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
 type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
@@ -58,3 +58,4 @@ export async function updateNotificationPreferences(payload: Partial<Pick<Notifi
   });
   return response.data;
 }
+

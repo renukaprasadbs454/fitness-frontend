@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+﻿import { Text, View } from "react-native";
 
 type Props = {
   title: string;
@@ -16,3 +16,4 @@ export function SectionHeader({ title, subtitle }: Props) {
     </View>
   );
 }
+

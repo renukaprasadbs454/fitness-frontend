@@ -1,4 +1,4 @@
-import { ApiError, requestJson } from "./apiClient";
+﻿import { ApiError, requestJson } from "./apiClient";
 import { clearAuthSession, loadAuthSession, saveAuthSession } from "./sessionStorage";
 
 export type AuthUser = {
@@ -390,3 +390,4 @@ export function getAuthErrorMessage(error: unknown, fallback = "Something went w
 export function getAuthErrorFieldErrors(error: unknown) {
   return error instanceof ApiError ? error.fieldErrors ?? undefined : undefined;
 }
+

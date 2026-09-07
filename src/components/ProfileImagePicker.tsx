@@ -1,6 +1,6 @@
-import { Pressable, View } from "react-native";
+﻿import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 
 type Props = {
   uri?: string;
@@ -33,4 +33,5 @@ export function ProfileImagePicker({ uri, size = 112, onPress }: Props) {
     </View>
   );
 }
+
 

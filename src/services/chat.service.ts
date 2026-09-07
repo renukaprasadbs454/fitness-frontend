@@ -1,4 +1,4 @@
-import { authedRequest, authedUpload } from "./httpClient";
+﻿import { authedRequest, authedUpload } from "./httpClient";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
 type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
@@ -73,3 +73,4 @@ export async function sendImageMessage(roomId: string, uri: string): Promise<Cha
 export async function markSeen(roomId: string) {
   await authedRequest({ path: `/chat/rooms/${roomId}/seen`, method: "PATCH" });
 }
+

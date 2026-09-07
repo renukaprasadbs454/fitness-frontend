@@ -1,6 +1,6 @@
-import { Pressable, Text, View } from "react-native";
+﻿import { Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from "@/components/Icon";
 import { PoseGuide } from "@/components/PoseGuide";
 
 type Props = {
@@ -36,3 +36,4 @@ export function TransformationPhotoCard({ title, angle, imageUri, onPress }: Pro
     </View>
   );
 }
+

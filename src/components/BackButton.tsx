@@ -1,4 +1,4 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+﻿import MaterialCommunityIcons from "@/components/Icon";
 import { useNavigation } from "@react-navigation/native";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,3 +32,4 @@ export function BackButton() {
     </View>
   );
 }
+

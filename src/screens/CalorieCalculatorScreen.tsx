@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { InputField } from "@/components/InputField";
@@ -123,3 +123,4 @@ export function CalorieCalculatorScreen() {
     </SafeAreaView>
   );
 }
+

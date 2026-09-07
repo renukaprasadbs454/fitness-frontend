@@ -1,4 +1,4 @@
-import { io, type Socket } from "socket.io-client";
+﻿import { io, type Socket } from "socket.io-client";
 import { getApiOrigin } from "./apiClient";
 import type { ChatMessage } from "./chat.service";
 
@@ -79,3 +79,4 @@ export function disconnectChatSocket() {
   socket?.disconnect();
   socket = null;
 }
+

@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, Text } from "react-native";
+﻿import { ActivityIndicator, Pressable, Text } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { gradients } from "@/theme/gradients";
 
@@ -30,3 +30,4 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
     </Pressable>
   );
 }
+

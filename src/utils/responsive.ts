@@ -1,4 +1,4 @@
-import { useWindowDimensions } from "react-native";
+﻿import { useWindowDimensions } from "react-native";
 
 // Design baseline: most of this app's spacing/typography was tuned against a
 // ~375pt-wide phone (iPhone-standard). We scale up/down from that baseline
@@ -39,3 +39,4 @@ export function useResponsive() {
     clamp: (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
   };
 }
+

@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+﻿import { Text, View } from "react-native";
 
 type Props = {
   label: string;
@@ -13,3 +13,4 @@ export function StatCard({ label, value }: Props) {
     </View>
   );
 }
+
