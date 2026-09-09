@@ -29,7 +29,7 @@ import {
   getRecommendedWorkouts,
   type WorkoutPlan,
 } from "@/services/workout.service";
-import { syncHealthConnectStepSummary } from "@/services/healthConnect.service";
+import { syncStepSummary } from "@/services/health.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type Nav = CompositeNavigationProp<
@@ -56,7 +56,7 @@ export function DashboardScreen() {
   const loadTodaySteps = useCallback(
     async (requestPermission: boolean) => {
       try {
-        const result = await syncHealthConnectStepSummary({
+        const result = await syncStepSummary({
           range: "weekly",
           requestPermission,
         });
@@ -65,7 +65,7 @@ export function DashboardScreen() {
           setTodaySteps(result.summary.todaySteps);
         }
       } catch {
-        // Keep the existing step value if Health Connect cannot be read.
+        // Keep the existing step value if the health provider cannot be read.
       }
     },
     [setTodaySteps]
@@ -73,7 +73,7 @@ export function DashboardScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      // Request Health Connect permission when Dashboard is first opened.
+      // Request health provider permission when Dashboard is first opened.
       void loadTodaySteps(true);
 
       getActivityReport({ range: "weekly" })

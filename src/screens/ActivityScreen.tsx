@@ -10,10 +10,10 @@ import { colors } from "@/theme/colors";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getActivityReport, type ActivityReport } from "@/services/activity.service";
 import {
-  HealthConnectStepSummary,
-  openHealthConnectInstallPage,
-  syncHealthConnectStepSummary
-} from "@/services/healthConnect.service";
+  StepSummary,
+  openHealthProviderSetup,
+  syncStepSummary
+} from "@/services/health.service";
 import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
@@ -22,7 +22,7 @@ type Range = "weekly" | "monthly";
 export function ActivityScreen() {
   const [range, setRange] = useState<Range>("weekly");
   const [report, setReport] = useState<ActivityReport>();
-  const [stepSummary, setStepSummary] = useState<HealthConnectStepSummary>();
+  const [stepSummary, setStepSummary] = useState<StepSummary>();
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string>();
@@ -34,19 +34,19 @@ export function ActivityScreen() {
       setIsLoading(true);
 
       try {
-        const [activityReport, healthConnectResult] = await Promise.all([
+        const [activityReport, stepResult] = await Promise.all([
           getActivityReport({ range }),
-          syncHealthConnectStepSummary({ range, requestPermission })
+          syncStepSummary({ range, requestPermission })
         ]);
 
         setReport(activityReport);
 
-        if (healthConnectResult.ok) {
-          setStepSummary(healthConnectResult.summary);
-          setTodaySteps(healthConnectResult.summary.todaySteps);
+        if (stepResult.ok) {
+          setStepSummary(stepResult.summary);
+          setTodaySteps(stepResult.summary.todaySteps);
           setError(undefined);
         } else {
-          setError(healthConnectResult.message);
+          setError(stepResult.message);
         }
       } catch {
         setError("Unable to load activity data.");
@@ -104,7 +104,7 @@ export function ActivityScreen() {
           <View className="mb-4">
             <PrimaryButton
               title={error === "Health Connect is not installed." ? "Install" : "Sync"}
-              onPress={error === "Health Connect is not installed." ? openHealthConnectInstallPage : handleRefresh}
+              onPress={error === "Health Connect is not installed." ? openHealthProviderSetup : handleRefresh}
               loading={isRefreshing}
             />
           </View>

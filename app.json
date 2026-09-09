@@ -15,7 +15,14 @@
     ],
 
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fitnerve.app",
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "FitNerve reads your step and activity data from Apple Health to show your daily fitness progress."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
+      }
     },
 
     "android": {
