@@ -5,6 +5,7 @@ import MaterialCommunityIcons from "@/components/Icon";
 
 type Props = {
   name: string;
+  username?: string;
   goal: string;
   weight: string;
   height: string;
@@ -12,7 +13,7 @@ type Props = {
   onEdit?: () => void;
 };
 
-export function ProfileCard({ name, goal, weight, height, profileImageUri, onEdit }: Props) {
+export function ProfileCard({ name, username, goal, weight, height, profileImageUri, onEdit }: Props) {
   return (
     <LinearGradient colors={["#0D1B2A", "#1D4ED8", "#06B6D4"]} className="rounded-[32px] p-5 shadow-card shadow-slate-900/10">
       {onEdit ? (
@@ -34,6 +35,7 @@ export function ProfileCard({ name, goal, weight, height, profileImageUri, onEdi
         )}
       </View>
       <Text className="text-2xl font-bold text-white">{name}</Text>
+      {username ? <Text className="text-sm text-sky-200">{`@${username}`}</Text> : null}
       <Text className="mt-1 text-sm text-sky-100">{goal}</Text>
       <View className="mt-5 flex-row">
         <View className="mr-3 flex-1 rounded-[22px] bg-white/15 p-3">

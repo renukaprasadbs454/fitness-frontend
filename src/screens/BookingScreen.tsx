@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "@/components/BackButton";
@@ -22,6 +22,51 @@ const DAY_NAMES: DayOfWeek[] = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THU
 
 type Route = RouteProp<RootStackParamList, "Booking">;
 
+type TimeSlotOption = { key: string; startTime: string; endTime: string };
+
+const SLOTS_PER_WINDOW = 5;
+
+function toMinutes(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function toHHMM(totalMinutes: number) {
+  const h = Math.floor(totalMinutes / 60) % 24;
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// Coach availability is stored as one broad window per day (e.g. 07:00-22:00).
+// Turn that into a handful of concrete, pickable start times sized to the
+// currently selected session duration, evenly spread across the window.
+function buildTimeSlots(windows: CoachAvailabilitySlot[], durationMinutes: number): TimeSlotOption[] {
+  const options: TimeSlotOption[] = [];
+
+  windows.forEach((window, windowIdx) => {
+    const windowStart = toMinutes(window.startTime);
+    const windowEnd = toMinutes(window.endTime);
+    const usable = windowEnd - windowStart - durationMinutes;
+    if (usable < 0) return;
+
+    const count = usable === 0 ? 1 : Math.min(SLOTS_PER_WINDOW, Math.floor(usable / 15) + 1);
+
+    for (let i = 0; i < count; i++) {
+      const rawOffset = count === 1 ? 0 : (usable * i) / (count - 1);
+      const offset = Math.round(rawOffset / 15) * 15;
+      const start = windowStart + offset;
+      options.push({ key: `${windowIdx}-${i}`, startTime: toHHMM(start), endTime: toHHMM(start + durationMinutes) });
+    }
+  });
+
+  const seenStartTimes = new Set<string>();
+  return options.filter((option) => {
+    if (seenStartTimes.has(option.startTime)) return false;
+    seenStartTimes.add(option.startTime);
+    return true;
+  });
+}
+
 export function BookingScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
@@ -31,7 +76,7 @@ export function BookingScreen() {
   const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
   const [dateOffset, setDateOffset] = useState(0); // 0=today,1=tomorrow
-  const [selectedSlot, setSelectedSlot] = useState<CoachAvailabilitySlot>();
+  const [selectedSlot, setSelectedSlot] = useState<TimeSlotOption>();
   const [duration, setDuration] = useState(durations[0]);
   const [isLoadingCoaches, setIsLoadingCoaches] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -61,6 +106,11 @@ export function BookingScreen() {
   }, [coachId]);
 
   const slotsForDay = availability.filter((slot) => slot.isActive && slot.dayOfWeek === dayOfWeek);
+  const timeSlots = useMemo(() => buildTimeSlots(slotsForDay, duration), [slotsForDay, duration]);
+
+  useEffect(() => {
+    setSelectedSlot((prev) => (prev && timeSlots.some((t) => t.startTime === prev.startTime) ? prev : undefined));
+  }, [timeSlots]);
 
   async function handleConfirm() {
     if (!coachId || !selectedSlot) {
@@ -136,32 +186,34 @@ export function BookingScreen() {
           </Pressable>
         </View>
 
-        <SectionHeader title="Time" />
-        <View className="mb-4 rounded-[20px] bg-white p-4">
-          {slotsForDay.length === 0 ? (
-            <Text className="text-sm text-slate-500">No availability for {dateLabel}.</Text>
-          ) : (
-            slotsForDay.map((slot) => (
-              <Pressable
-                key={slot.id}
-                onPress={() => setSelectedSlot(slot)}
-                className={`mb-2 rounded-lg p-3 ${selectedSlot?.id === slot.id ? "bg-primary" : "bg-slate-100"}`}
-              >
-                <Text className={`${selectedSlot?.id === slot.id ? "text-white" : "text-slate-800"}`}>
-                  {slot.startTime} – {slot.endTime}
-                </Text>
-              </Pressable>
-            ))
-          )}
-        </View>
-
         <SectionHeader title="Duration" />
-        <View className="mb-6 rounded-[20px] bg-white p-4 flex-row">
+        <View className="mb-4 rounded-[20px] bg-white p-4 flex-row">
           {durations.map((d) => (
             <Pressable key={d} onPress={() => setDuration(d)} className={`mr-3 rounded-lg p-3 ${duration === d ? "bg-primary" : "bg-slate-100"}`}>
               <Text className={`${duration === d ? "text-white" : "text-slate-800"}`}>{d} mins</Text>
             </Pressable>
           ))}
+        </View>
+
+        <SectionHeader title="Time" />
+        <View className="mb-6 rounded-[20px] bg-white p-4">
+          {slotsForDay.length === 0 ? (
+            <Text className="text-sm text-slate-500">No availability for {dateLabel}.</Text>
+          ) : timeSlots.length === 0 ? (
+            <Text className="text-sm text-slate-500">No {duration}-min slots fit this coach's hours on {dateLabel}. Try a shorter duration.</Text>
+          ) : (
+            timeSlots.map((slot) => (
+              <Pressable
+                key={slot.key}
+                onPress={() => setSelectedSlot(slot)}
+                className={`mb-2 rounded-lg p-3 ${selectedSlot?.startTime === slot.startTime ? "bg-primary" : "bg-slate-100"}`}
+              >
+                <Text className={`${selectedSlot?.startTime === slot.startTime ? "text-white" : "text-slate-800"}`}>
+                  {slot.startTime} – {slot.endTime}
+                </Text>
+              </Pressable>
+            ))
+          )}
         </View>
 
         {error ? <Text className="mb-4 px-2 text-sm text-orange-500">{error}</Text> : null}

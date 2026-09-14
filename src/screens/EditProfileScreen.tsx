@@ -43,13 +43,14 @@ export function EditProfileScreen() {
   const updateProfile = useAppStore((state) => state.updateProfile);
   const updateProfileImage = useAppStore((state) => state.updateProfileImage);
   const [name, setName] = useState(profile.name);
+  const [username, setUsername] = useState(profile.username);
   const [age, setAge] = useState(profile.age);
   const [weight, setWeight] = useState(profile.weight.replace(/kg$/i, ""));
   const [height, setHeight] = useState(profile.height.replace(/cm$/i, ""));
   const [gender, setGender] = useState(profile.gender);
   const [profileImageUri, setProfileImageUri] = useState<string | undefined>(profile.profileImageUri);
   const [fitnessGoals, setFitnessGoals] = useState<string[]>(profile.fitnessGoals);
-  const [errors, setErrors] = useState<{ name?: string; age?: string; weight?: string; height?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; username?: string; age?: string; weight?: string; height?: string }>({});
   const [formError, setFormError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -72,10 +73,19 @@ export function EditProfileScreen() {
   };
 
   const handleSaveChanges = async () => {
-    const nextErrors: { name?: string; age?: string; weight?: string; height?: string } = {};
+    const nextErrors: { name?: string; username?: string; age?: string; weight?: string; height?: string } = {};
 
     if (!name.trim()) {
       nextErrors.name = "Name is required.";
+    }
+
+    const trimmedUsername = username.trim().toLowerCase();
+    if (!trimmedUsername) {
+      nextErrors.username = "Username is required.";
+    } else if (trimmedUsername.length < 3) {
+      nextErrors.username = "Username must be at least 3 characters.";
+    } else if (!/^[a-z0-9_.]+$/.test(trimmedUsername)) {
+      nextErrors.username = "Only lowercase letters, numbers, periods and underscores.";
     }
 
     if (!age.trim()) {
@@ -109,6 +119,7 @@ export function EditProfileScreen() {
 
       await updateMe({
         fullName: name.trim(),
+        username: trimmedUsername !== profile.username ? trimmedUsername : undefined,
         age: Number(age),
         weightKg: Number(weight),
         heightCm: Number(height),
@@ -121,6 +132,7 @@ export function EditProfileScreen() {
 
       await updateProfile({
         name: name.trim(),
+        username: trimmedUsername,
         age: age.trim(),
         weight: formatMeasurement(weight, "kg"),
         height: formatMeasurement(height, "cm"),
@@ -131,7 +143,7 @@ export function EditProfileScreen() {
 
       navigation.goBack();
     } catch (error) {
-      setFormError(getAuthErrorMessage(error, "Unable to save your profile."));
+      setFormError(getAuthErrorMessage(error, "Unable to save your profile. That username may already be taken."));
     } finally {
       setIsSaving(false);
     }
@@ -160,6 +172,20 @@ export function EditProfileScreen() {
             }}
             autoCapitalize="words"
             errorMessage={errors.name}
+          />
+          <InputField
+            label="Username"
+            placeholder="username"
+            value={username}
+            onChangeText={(text) => {
+              setUsername(text.toLowerCase().replace(/[^a-z0-9_.]/g, ""));
+              if (errors.username) {
+                setErrors((current) => ({ ...current, username: undefined }));
+              }
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            errorMessage={errors.username}
           />
           <InputField
             label="Age"

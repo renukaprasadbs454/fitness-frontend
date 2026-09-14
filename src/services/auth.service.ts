@@ -5,6 +5,7 @@ export type AuthUser = {
   id?: string;
   fullName?: string;
   name?: string;
+  username?: string;
   email?: string;
   phone?: string;
   role?: string;

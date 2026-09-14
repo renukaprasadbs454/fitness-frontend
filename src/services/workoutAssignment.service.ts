@@ -7,6 +7,7 @@ type PaginationMeta = { page: number; limit: number; total: number; totalPages: 
 export type UserLite = {
   id: string;
   fullName: string;
+  username: string;
   email: string;
   role: string;
 };

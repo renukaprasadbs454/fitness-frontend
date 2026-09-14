@@ -189,7 +189,7 @@ export function AssignWorkoutScreen() {
             <View className="mb-2 flex-row items-center justify-between rounded-[20px] border border-primary bg-primary/5 px-4 py-3.5">
               <View>
                 <Text className="text-base font-semibold text-text">{selectedRecipient.fullName}</Text>
-                <Text className="text-sm text-muted">{selectedRecipient.email}</Text>
+                <Text className="text-sm text-muted">{`@${selectedRecipient.username} · ${selectedRecipient.email}`}</Text>
               </View>
               <Pressable onPress={() => setSelectedRecipient(null)} hitSlop={8}>
                 <MaterialCommunityIcons name="close-circle" size={22} color="#94A3B8" />
@@ -197,7 +197,7 @@ export function AssignWorkoutScreen() {
             </View>
           ) : (
             <>
-              <InputField label="Search" placeholder="Name or email" value={recipientSearch} onChangeText={runSearch} autoCapitalize="none" />
+              <InputField label="Search" placeholder="Name, username or email" value={recipientSearch} onChangeText={runSearch} autoCapitalize="none" />
               {isSearching ? <ActivityIndicator color="#2563EB" /> : null}
               {matches.map((user) => (
                 <Pressable
@@ -206,7 +206,7 @@ export function AssignWorkoutScreen() {
                   className="mb-2 rounded-[20px] border border-border bg-white px-4 py-3.5"
                 >
                   <Text className="text-base font-semibold text-text">{user.fullName}</Text>
-                  <Text className="text-sm text-muted">{user.email}</Text>
+                  <Text className="text-sm text-muted">{`@${user.username} · ${user.email}`}</Text>
                 </Pressable>
               ))}
               {!isSearching && recipientSearch.trim() && matches.length === 0 ? (
