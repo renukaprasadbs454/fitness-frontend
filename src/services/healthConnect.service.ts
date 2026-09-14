@@ -6,10 +6,14 @@ import {
   getGrantedPermissions,
   getSdkStatus,
   initialize,
+  readRecords,
   requestPermission,
   type AggregationGroupResult,
   type Permission,
   type ReadHealthDataHistoryPermission,
+  type ReadRecordsOptions,
+  type RecordResult,
+  type RecordType,
   type BackgroundAccessPermission,
   type WriteExerciseRoutePermission
 } from "react-native-health-connect";
@@ -28,21 +32,43 @@ export type HealthConnectStepSummary = {
   dailyBreakdown: HealthConnectStepDay[];
 };
 
+export type HealthConnectDailyMetrics = {
+  caloriesBurned: number;
+  bmi: number | null;
+  weightKg: number | null;
+  heightMeters: number | null;
+};
+
 export type HealthConnectSyncResult =
   | { ok: true; summary: HealthConnectStepSummary }
   | { ok: false; reason: "not_installed" | "permission_denied" | "unsupported" | "error"; message: string };
 
 const STEP_PERMISSION: Permission = { accessType: "read", recordType: "Steps" };
+
+/** Optional extras: a missing grant here must never block the step sync. */
+const METRIC_PERMISSIONS: Permission[] = [
+  { accessType: "read", recordType: "ActiveCaloriesBurned" },
+  { accessType: "read", recordType: "Weight" },
+  { accessType: "read", recordType: "Height" }
+];
+
+const HEALTH_PERMISSIONS: Permission[] = [STEP_PERMISSION, ...METRIC_PERMISSIONS];
+
+/** Weight and height are logged rarely, so look further back than today. */
+const MEASUREMENT_LOOKBACK_DAYS = 30;
+
 const HEALTH_CONNECT_PACKAGE_NAME = "com.google.android.apps.healthdata";
 const HEALTH_CONNECT_INSTALL_URL = `market://details?id=${HEALTH_CONNECT_PACKAGE_NAME}`;
 const HEALTH_CONNECT_WEB_INSTALL_URL = `https://play.google.com/store/apps/details?id=${HEALTH_CONNECT_PACKAGE_NAME}`;
 
 let initializePromise: Promise<boolean> | null = null;
+let hasRequestedMetricPermissions = false;
 
-function isGrantedStepPermission(
-  permissions: Array<Permission | WriteExerciseRoutePermission | ReadHealthDataHistoryPermission | BackgroundAccessPermission>
+function isGrantedPermission(
+  permissions: Array<Permission | WriteExerciseRoutePermission | ReadHealthDataHistoryPermission | BackgroundAccessPermission>,
+  recordType: Permission["recordType"]
 ) {
-  return permissions.some((permission) => permission.accessType === "read" && permission.recordType === "Steps");
+  return permissions.some((permission) => permission.accessType === "read" && permission.recordType === recordType);
 }
 
 function toLocalDateKey(date: Date) {
@@ -117,14 +143,44 @@ async function initializeHealthConnect() {
   return initializePromise;
 }
 
-async function hasStepPermission() {
+/**
+ * Steps stay the only hard requirement. The metric permissions are requested
+ * alongside them once per app session so existing users who already granted
+ * Steps still get asked, without re-prompting on every screen focus.
+ */
+async function ensureStepPermission(canRequest: boolean) {
   const permissions = await getGrantedPermissions();
-  return isGrantedStepPermission(permissions);
+  const hasSteps = isGrantedPermission(permissions, "Steps");
+
+  const needsRequest =
+    !hasSteps ||
+    (!hasRequestedMetricPermissions &&
+      METRIC_PERMISSIONS.some((permission) => !isGrantedPermission(permissions, permission.recordType)));
+
+  if (!needsRequest) {
+    return true;
+  }
+
+  if (!canRequest) {
+    return hasSteps;
+  }
+
+  hasRequestedMetricPermissions = true;
+  const grantedPermissions = await requestPermission(HEALTH_PERMISSIONS);
+  return isGrantedPermission(grantedPermissions, "Steps");
 }
 
-async function requestStepPermission() {
-  const grantedPermissions = await requestPermission([STEP_PERMISSION]);
-  return isGrantedStepPermission(grantedPermissions);
+/** Reads records without letting a denied permission or empty result throw. */
+async function safeReadRecords<T extends RecordType>(
+  recordType: T,
+  options: ReadRecordsOptions
+): Promise<RecordResult<T>[]> {
+  try {
+    const { records } = await readRecords(recordType, options);
+    return records;
+  } catch {
+    return [];
+  }
 }
 
 async function readStepTotals(range: HealthConnectStepRange) {
@@ -165,6 +221,47 @@ async function readStepTotals(range: HealthConnectStepRange) {
   } satisfies HealthConnectStepSummary;
 }
 
+/**
+ * Today's active calories plus the latest weight/height, from which BMI is
+ * derived. Every field degrades to 0/null when Health Connect has no data or
+ * the matching permission was declined.
+ */
+export async function getHealthConnectDailyMetrics(): Promise<HealthConnectDailyMetrics> {
+  const empty: HealthConnectDailyMetrics = { caloriesBurned: 0, bmi: null, weightKg: null, heightMeters: null };
+
+  if (Platform.OS !== "android" || !(await initializeHealthConnect())) {
+    return empty;
+  }
+
+  const now = new Date();
+  const today = {
+    operator: "between",
+    startTime: startOfLocalDay(now).toISOString(),
+    endTime: now.toISOString()
+  } as const;
+  const recent = {
+    operator: "between",
+    startTime: startOfLocalDay(addDays(now, -MEASUREMENT_LOOKBACK_DAYS)).toISOString(),
+    endTime: now.toISOString()
+  } as const;
+
+  const [calorieRecords, weightRecords, heightRecords] = await Promise.all([
+    safeReadRecords("ActiveCaloriesBurned", { timeRangeFilter: today }),
+    safeReadRecords("Weight", { timeRangeFilter: recent, ascendingOrder: false }),
+    safeReadRecords("Height", { timeRangeFilter: recent, ascendingOrder: false })
+  ]);
+
+  const caloriesBurned = calorieRecords.reduce((total, record) => total + (record.energy?.inKilocalories ?? 0), 0);
+  const weightKg = weightRecords[0]?.weight?.inKilograms ?? null;
+  const heightMeters = heightRecords[0]?.height?.inMeters ?? null;
+  const bmi =
+    weightKg !== null && heightMeters !== null && heightMeters > 0
+      ? weightKg / (heightMeters * heightMeters)
+      : null;
+
+  return { caloriesBurned, bmi, weightKg, heightMeters };
+}
+
 export async function syncHealthConnectStepSummary(options: { range?: HealthConnectStepRange; requestPermission?: boolean } = {}): Promise<HealthConnectSyncResult> {
   if (Platform.OS !== "android") {
     return { ok: false, reason: "unsupported", message: "Health Connect is only available on Android." };
@@ -182,16 +279,9 @@ export async function syncHealthConnectStepSummary(options: { range?: HealthConn
       return { ok: false, reason: "not_installed", message: "Health Connect is not installed." };
     }
 
-    const hasPermission = await hasStepPermission();
+    const hasPermission = await ensureStepPermission(options.requestPermission !== false);
     if (!hasPermission) {
-      if (options.requestPermission === false) {
-        return { ok: false, reason: "permission_denied", message: "Allow Health Connect access to sync your daily steps." };
-      }
-
-      const granted = await requestStepPermission();
-      if (!granted) {
-        return { ok: false, reason: "permission_denied", message: "Allow Health Connect access to sync your daily steps." };
-      }
+      return { ok: false, reason: "permission_denied", message: "Allow Health Connect access to sync your daily steps." };
     }
 
     const summary = await readStepTotals(options.range ?? "weekly");

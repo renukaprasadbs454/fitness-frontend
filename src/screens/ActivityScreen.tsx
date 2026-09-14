@@ -14,6 +14,10 @@ import {
   openHealthProviderSetup,
   syncStepSummary
 } from "@/services/health.service";
+import {
+  getHealthConnectDailyMetrics,
+  type HealthConnectDailyMetrics
+} from "@/services/healthConnect.service";
 import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
@@ -23,6 +27,7 @@ export function ActivityScreen() {
   const [range, setRange] = useState<Range>("weekly");
   const [report, setReport] = useState<ActivityReport>();
   const [stepSummary, setStepSummary] = useState<StepSummary>();
+  const [metrics, setMetrics] = useState<HealthConnectDailyMetrics>();
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string>();
@@ -45,11 +50,15 @@ export function ActivityScreen() {
           setStepSummary(stepResult.summary);
           setTodaySteps(stepResult.summary.todaySteps);
           setError(undefined);
+          // Calories and BMI are optional extras; never let them fail the screen.
+          setMetrics(await getHealthConnectDailyMetrics().catch(() => undefined));
         } else {
           setError(stepResult.message);
+          setMetrics(undefined);
         }
       } catch {
         setError("Unable to load activity data.");
+        setMetrics(undefined);
       } finally {
         setIsLoading(false);
       }
@@ -129,11 +138,14 @@ export function ActivityScreen() {
           <>
             <View className="mb-3 flex-row">
               <StatCard label="Total Steps" value={stepSummary ? stepSummary.totalSteps.toLocaleString() : "—"} />
-              <StatCard label="Calories" value={report.totals.calories.toLocaleString()} />
+              <StatCard label="Calories" value={metrics ? Math.round(metrics.caloriesBurned).toLocaleString() : "—"} />
             </View>
-            <View className="mb-6 flex-row">
+            <View className="mb-3 flex-row">
               <StatCard label="Active Minutes" value={String(report.totals.activeMinutes)} />
               <StatCard label="Avg Steps/Day" value={stepSummary ? String(stepSummary.averageStepsPerDay) : "—"} />
+            </View>
+            <View className="mb-6 flex-row">
+              <StatCard label="BMI" value={metrics?.bmi != null ? metrics.bmi.toFixed(1) : "—"} />
             </View>
             <ChartCard
               title="Steps Trend"
