@@ -1,6 +1,7 @@
 ﻿import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, SectionList, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import MaterialCommunityIcons from "@/components/Icon";
 import { AppointmentCard } from "@/components/AppointmentCard";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import {
@@ -10,6 +11,12 @@ import {
   type Appointment
 } from "@/services/appointment.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import {
+  connectGoogleCalendar,
+  getGoogleCalendarErrorMessage,
+  getGoogleCalendarStatus,
+  type GoogleCalendarStatus
+} from "@/services/googleCalendar.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 function formatTime(iso: string) {
@@ -19,6 +26,9 @@ function formatTime(iso: string) {
 export function AppointmentsScreen() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [googleStatus, setGoogleStatus] = useState<GoogleCalendarStatus | null>(null);
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
+  const [googleMessage, setGoogleMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const navigation = useNavigation();
 
   const loadAppointments = useCallback(async () => {
@@ -30,11 +40,46 @@ export function AppointmentsScreen() {
     }
   }, []);
 
+  const loadGoogleStatus = useCallback(async () => {
+    try {
+      setGoogleStatus(await getGoogleCalendarStatus());
+    } catch {
+      // Google Calendar is optional — a status failure must never stop appointments
+      // from rendering, so the connect button simply stays available.
+      setGoogleStatus(null);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadAppointments();
-    }, [loadAppointments])
+      loadGoogleStatus();
+    }, [loadAppointments, loadGoogleStatus])
   );
+
+  const handleConnectGoogleCalendar = async () => {
+    setIsConnectingGoogle(true);
+    setGoogleMessage(null);
+
+    try {
+      const result = await connectGoogleCalendar();
+
+      if (result.status === "connected") {
+        await loadGoogleStatus();
+        setGoogleMessage({ tone: "info", text: "Google Calendar connected." });
+      } else if (result.status === "denied") {
+        setGoogleMessage({ tone: "info", text: "Google Calendar wasn't connected because access wasn't granted." });
+      }
+      // "cancelled": the user backed out of Google's screen — nothing to report.
+    } catch (error) {
+      setGoogleMessage({
+        tone: "error",
+        text: getGoogleCalendarErrorMessage(error, "Couldn't connect Google Calendar. Please try again.")
+      });
+    } finally {
+      setIsConnectingGoogle(false);
+    }
+  };
 
   const handleReschedule = async (appointment: Appointment) => {
     const newDate = new Date(appointment.scheduledAt);
@@ -127,6 +172,24 @@ export function AppointmentsScreen() {
         <View className="space-y-3 mt-4">
           <PrimaryButton title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
           <PrimaryButton title="Calendar Preview" onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)} />
+          {googleStatus?.connected ? (
+            <View className="flex-row items-center justify-center rounded-[28px] border border-emerald-200 bg-emerald-50 px-6 py-4">
+              <MaterialCommunityIcons name="check-circle-outline" size={18} color="#047857" />
+              <Text className="ml-2 text-base font-semibold text-emerald-700">Google Calendar connected</Text>
+            </View>
+          ) : (
+            <PrimaryButton
+              title={isConnectingGoogle ? "Connecting Google Calendar..." : "Connect Google Calendar"}
+              icon="calendar-plus"
+              loading={isConnectingGoogle}
+              onPress={handleConnectGoogleCalendar}
+            />
+          )}
+          {googleMessage ? (
+            <Text className={`px-2 text-center text-sm ${googleMessage.tone === "error" ? "text-red-600" : "text-slate-600"}`}>
+              {googleMessage.text}
+            </Text>
+          ) : null}
         </View>
       }
     />
