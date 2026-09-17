@@ -2,9 +2,11 @@
   "expo": {
     "name": "FitNerve",
     "slug": "fitnerve",
+    "scheme": "com.fitnerve.app",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/images/app-icon.png",
 
     "splash": {
       "backgroundColor": "#0F172A"
@@ -27,7 +29,8 @@
 
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0F172A"
+        "foregroundImage": "./assets/images/app-icon-adaptive.png",
+        "backgroundColor": "#192D36"
       },
       "package": "com.fitnerve.app",
       "permissions": [

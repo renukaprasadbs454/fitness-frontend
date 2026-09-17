@@ -191,6 +191,7 @@ export function DashboardScreen() {
       <SectionHeader
         title="Today's Stats"
         subtitle="Your live wellness snapshot"
+        onViewAll={() => navigation.navigate("Activity")}
       />
 
       <View className="mb-3 flex-row">

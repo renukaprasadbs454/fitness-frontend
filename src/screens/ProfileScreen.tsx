@@ -39,7 +39,7 @@ export function ProfileScreen() {
         onEdit={() => navigation.navigate("EditProfile")}
       />
 
-      <SectionHeader title="Progress Statistics" />
+      <SectionHeader title="Progress Statistics" onViewAll={() => navigation.navigate("ProgressTracker")} />
       <View className="mb-3 flex-row">
         <View className="mr-3 flex-1 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
           <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Sessions</Text>
