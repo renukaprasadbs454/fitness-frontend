@@ -5,7 +5,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { MIN_PASSWORD_LENGTH } from "@/constants/auth";
+import { MIN_PASSWORD_LENGTH, getPasswordRuleError } from "@/constants/auth";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
 import { getAuthErrorMessage, isAuthError } from "@/services/auth.service";
@@ -33,8 +33,11 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
     if (!password.trim()) {
       nextErrors.password = "New password is required.";
-    } else if (password.length < MIN_PASSWORD_LENGTH) {
-      nextErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    } else {
+      const passwordRuleError = getPasswordRuleError(password);
+      if (passwordRuleError) {
+        nextErrors.password = passwordRuleError;
+      }
     }
 
     if (!confirmPassword.trim()) {

@@ -46,6 +46,20 @@ function extractFieldErrors(payload: unknown) {
     return undefined;
   }
 
+  if (Array.isArray(payload.details)) {
+    const fromDetails: Record<string, string> = {};
+
+    payload.details.forEach((detail) => {
+      if (isJsonObject(detail) && typeof detail.field === "string" && typeof detail.message === "string" && !fromDetails[detail.field]) {
+        fromDetails[detail.field] = detail.message;
+      }
+    });
+
+    if (Object.keys(fromDetails).length > 0) {
+      return fromDetails;
+    }
+  }
+
   const candidate = payload.errors ?? payload.fieldErrors ?? payload.validationErrors;
 
   if (!isJsonObject(candidate)) {
