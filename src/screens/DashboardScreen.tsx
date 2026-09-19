@@ -207,7 +207,11 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
         </View>
       </LinearGradient>
 
-      <SectionHeader title="Today's Stats" subtitle="Your live wellness snapshot" />
+      <SectionHeader
+        title="Today's Stats"
+        subtitle="Your live wellness snapshot"
+        onPressAction={() => navigation.navigate("Activity")}
+      />
       <View className="mb-3 flex-row">
         <StatCard label="Steps" value={todaySteps.toLocaleString()} />
         <StatCard label="Calories" value={report ? report.totals.calories.toLocaleString() : "—"} />

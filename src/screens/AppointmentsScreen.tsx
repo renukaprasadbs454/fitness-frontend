@@ -13,6 +13,12 @@ import {
   type Appointment
 } from "@/services/appointment.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import {
+  connectGoogleCalendar,
+  getGoogleCalendarErrorMessage,
+  getGoogleCalendarStatus,
+  type GoogleCalendarStatus
+} from "@/services/googleCalendar.service";
 import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { confirmAction, notify } from "@/utils/alerts";
@@ -28,6 +34,9 @@ export function AppointmentsScreen() {
   const [editTitle, setEditTitle] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState<GoogleCalendarStatus | null>(null);
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
+  const [googleMessage, setGoogleMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const navigation = useNavigation();
   const role = useAppStore((state) => state.authUser?.role ?? "USER");
   const isCoach = role === "COACH";
@@ -41,11 +50,44 @@ export function AppointmentsScreen() {
     }
   }, []);
 
+  const loadGoogleStatus = useCallback(async () => {
+    try {
+      setGoogleStatus(await getGoogleCalendarStatus());
+    } catch {
+      // Google Calendar is optional — a status failure must never stop appointments
+      // from rendering, so the connect button simply stays available.
+      setGoogleStatus(null);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadAppointments();
-    }, [loadAppointments])
+      loadGoogleStatus();
+    }, [loadAppointments, loadGoogleStatus])
   );
+
+  const handleConnectGoogleCalendar = async () => {
+    setIsConnectingGoogle(true);
+    setGoogleMessage(null);
+    try {
+      const result = await connectGoogleCalendar();
+      if (result.status === "connected") {
+        await loadGoogleStatus();
+        setGoogleMessage({ tone: "info", text: "Google Calendar connected." });
+      } else if (result.status === "denied") {
+        setGoogleMessage({ tone: "info", text: "Google Calendar wasn't connected because access wasn't granted." });
+      }
+      // "cancelled": the user backed out of Google's screen — nothing to report.
+    } catch (error) {
+      setGoogleMessage({
+        tone: "error",
+        text: getGoogleCalendarErrorMessage(error, "Couldn't connect Google Calendar. Please try again.")
+      });
+    } finally {
+      setIsConnectingGoogle(false);
+    }
+  };
 
   const handleReschedule = async (appointment: Appointment) => {
     const newDate = new Date(appointment.scheduledAt);
@@ -206,24 +248,46 @@ export function AppointmentsScreen() {
         />
       )}
       ListFooterComponent={
-        isCoach ? (
-          <View className="mt-6">
-            <PrimaryButton
-              icon="calendar-sync-outline"
-              title="Calendar Preview"
-              onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)}
-            />
-          </View>
-        ) : (
-          <View className="mt-6 gap-3">
-            <PrimaryButton icon="calendar-plus" title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
-            <PrimaryButton
-              icon="calendar-sync-outline"
-              title="Calendar Preview"
-              onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)}
-            />
-          </View>
-        )
+        <>
+          {isCoach ? (
+            <View className="mt-6 gap-3">
+              <PrimaryButton
+                icon="calendar-sync-outline"
+                title="Calendar Preview"
+                onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)}
+              />
+            </View>
+          ) : (
+            <View className="mt-6 gap-3">
+              <PrimaryButton icon="calendar-plus" title="Book Session" onPress={() => navigation.navigate?.("Booking" as never)} />
+              <PrimaryButton
+                icon="calendar-sync-outline"
+                title="Calendar Preview"
+                onPress={() => navigation.navigate?.("GoogleCalendarPreview" as never)}
+              />
+            </View>
+          )}
+          {googleStatus?.connected ? (
+            <View className="mt-3 flex-row items-center justify-center rounded-[28px] border border-emerald-200 bg-emerald-50 px-6 py-4">
+              <MaterialCommunityIcons name="check-circle-outline" size={18} color="#047857" />
+              <Text className="ml-2 text-base font-semibold text-emerald-700">Google Calendar connected</Text>
+            </View>
+          ) : (
+            <View className="mt-3">
+              <PrimaryButton
+                title={isConnectingGoogle ? "Connecting Google Calendar..." : "Connect Google Calendar"}
+                icon="calendar-plus"
+                loading={isConnectingGoogle}
+                onPress={handleConnectGoogleCalendar}
+              />
+            </View>
+          )}
+          {googleMessage ? (
+            <Text className={`mt-2 px-2 text-center text-sm ${googleMessage.tone === "error" ? "text-red-600" : "text-slate-600"}`}>
+              {googleMessage.text}
+            </Text>
+          ) : null}
+        </>
       }
     />
 
