@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!--
+      This file is Expo's web HTML template (public/index.html is picked up by
+      `expo export` / `expo start --web` automatically). %WEB_TITLE% resolves to
+      the app name from app.json ("FitNerve"); the bundle <script> and CSS
+      <link> tags are appended by Expo at build time.
+
+      Google Search Console: to verify ownership of https://fitnerve.vercel.app
+      with the "HTML tag" method, paste the <meta name="google-site-verification"
+      content="..."> tag Google gives you directly below this comment. (The
+      "HTML file" method works too: drop the file Google gives you into this
+      public/ folder and it is served from the site root.)
+    -->
+    <meta name="application-name" content="FitNerve" />
+    <meta
+      name="description"
+      content="FitNerve is a fitness and wellness application that helps you manage workouts, track activity and progress, work with coaches, and optionally connect Google Calendar and Health Connect."
+    />
+    <meta name="theme-color" content="#0F172A" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FitNerve" />
+    <meta property="og:title" content="FitNerve" />
+    <meta
+      property="og:description"
+      content="FitNerve is a fitness and wellness application that helps you manage workouts, track activity and progress, work with coaches, and optionally connect Google Calendar and Health Connect."
+    />
+    <meta property="og:url" content="https://fitnerve.vercel.app/" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>
+      <div style="font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 20px; line-height: 1.6">
+        <h1>FitNerve</h1>
+        <p>
+          FitNerve is a fitness and wellness application that helps you manage workouts, track activity and progress, work with coaches, and
+          optionally connect Google Calendar (read-only) and Health Connect.
+        </p>
+        <p>JavaScript is required to use the FitNerve web app.</p>
+        <p><a href="/privacy-policy">Privacy Policy</a> | <a href="/terms">Terms of Service</a> | <a href="/app">Open FitNerve</a></p>
+      </div>
+    </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  </body>
+</html>
