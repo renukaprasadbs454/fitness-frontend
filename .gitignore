@@ -29,6 +29,7 @@ pnpm-debug.log*
 *.pem
 credentials.json
 .env*
+!.env.example
 .vscode-test/
 /.yarn/*
 /.pnp/*
