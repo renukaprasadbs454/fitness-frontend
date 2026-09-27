@@ -18,9 +18,8 @@ pnpm-debug.log*
 *.bak
 *.swp
 *.swo
-*.idea/
+.idea/
 *.iml
-/.expo/
 /build/
 /coverage/
 *.keystore
@@ -34,3 +33,4 @@ credentials.json
 /.yarn/*
 /.pnp/*
 *.tsbuildinfo
+.claude/
