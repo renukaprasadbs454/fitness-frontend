@@ -5,6 +5,7 @@ type ApiEnvelope<T> = { success: boolean; message: string; data: T };
 
 export type UpdateProfilePayload = {
   fullName?: string;
+  username?: string;
   heightCm?: number;
   weightKg?: number;
   age?: number;

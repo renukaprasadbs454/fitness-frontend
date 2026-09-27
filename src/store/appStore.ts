@@ -27,6 +27,7 @@ type Credentials = {
 
 type Profile = {
   name: string;
+  username: string;
   email: string;
   goalSummary: string;
   age: string;
@@ -59,6 +60,7 @@ type AppState = {
   setTodaySteps: (steps: number) => void;
   updateProfile: (payload: {
     name: string;
+    username?: string;
     age: string;
     weight: string;
     height: string;
@@ -66,12 +68,13 @@ type AppState = {
     fitnessGoals: string[];
     profileImageUri?: string;
   }) => Promise<void>;
-  updateProfileImage: (uri: string) => void;
+  updateProfileImage: (uri: string | undefined) => void;
   logout: () => Promise<void>;
 };
 
 const defaultProfile: Profile = {
   name: "Bobby Mathews",
+  username: "bobby",
   email: "bobby@fitnerve.com",
   goalSummary: "Fat loss and strength building",
   age: "29",
@@ -128,6 +131,7 @@ function mapUserToProfile(user: AuthUser | null | undefined, previousProfile: Pr
   return {
     ...previousProfile,
     name: typeof displayName === "string" && displayName.trim() ? displayName.trim() : previousProfile.name,
+    username: typeof user.username === "string" && user.username.trim() ? user.username.trim() : previousProfile.username,
     email: typeof user.email === "string" && user.email.trim() ? user.email.trim() : previousProfile.email,
     goalSummary: typeof user.goalSummary === "string" && user.goalSummary.trim() ? user.goalSummary : buildGoalSummary(fitnessGoals),
     age: serverProfile.age !== undefined && serverProfile.age !== null ? String(serverProfile.age) : previousProfile.age,
@@ -141,9 +145,11 @@ function mapUserToProfile(user: AuthUser | null | undefined, previousProfile: Pr
         : previousProfile.height,
     gender: genderLabel && genderLabel.trim() ? genderLabel : previousProfile.gender,
     profileImageUri:
-      typeof serverProfile.profileImageUrl === "string" && serverProfile.profileImageUrl
-        ? resolveMediaUrl(serverProfile.profileImageUrl)
-        : previousProfile.profileImageUri,
+      serverProfile.profileImageUrl === null
+        ? undefined
+        : typeof serverProfile.profileImageUrl === "string" && serverProfile.profileImageUrl
+          ? resolveMediaUrl(serverProfile.profileImageUrl)
+          : previousProfile.profileImageUri,
     fitnessGoals
   };
 }
@@ -289,11 +295,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
   setTodaySteps: (steps) => set({ todaySteps: steps }),
-  updateProfile: async ({ name, age, weight, height, gender, fitnessGoals, profileImageUri }) =>
+  updateProfile: async ({ name, username, age, weight, height, gender, fitnessGoals, profileImageUri }) =>
     set((state) => ({
       profile: {
         ...state.profile,
         name,
+        username: username ?? state.profile.username,
         goalSummary: buildGoalSummary(fitnessGoals),
         age,
         weight,

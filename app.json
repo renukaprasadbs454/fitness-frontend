@@ -5,6 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/images/Fitnerve.png",
+    "scheme": [
+      "fitnerve",
+      "com.fitnerve.app"
+    ],
     "splash": {
       "backgroundColor": "#0F172A"
     },
@@ -12,13 +17,21 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fitnerve.app"
     },
     "android": {
       "adaptiveIcon": {
+        "foregroundImage": "./assets/images/Fitnerve.png",
         "backgroundColor": "#0F172A"
       },
-      "package": "com.fitnerve.app"
+      "package": "com.fitnerve.app",
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_HEIGHT"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -37,13 +50,14 @@
           }
         }
       ],
-      "expo-video"
+      "expo-video",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
-        "projectId": "0b49ed85-47df-402d-9c39-b91c24f63991"
+        "projectId": "65c56588-529c-43de-a7fb-c86837128a1b"
       }
     },
-    "owner": "suhaszs-team"
+    "owner": "mennyms-team"
   }
 }

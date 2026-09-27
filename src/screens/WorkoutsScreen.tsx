@@ -139,7 +139,7 @@ export function WorkoutsScreen() {
                     accent={item.plan.accent}
                     category={item.plan.category}
                     imageUrl={item.plan.imageUrl}
-                    tag={`From ${item.assignedByName}`}
+                    tag={`Personalised workout from ${item.assignedByName}`}
                     note={item.note}
                     onPress={() => navigation.navigate("WorkoutDetails", { workoutId: item.plan.id })}
                   />
@@ -176,7 +176,7 @@ export function WorkoutsScreen() {
                   difficulty={item.difficulty ?? "CUSTOM"}
                   accent="#2563EB"
                   category="CUSTOM"
-                  tag={item.assignedBy ? `From ${item.assignedBy.fullName}` : undefined}
+                  tag={item.assignedBy ? `Personalised workout from ${item.assignedBy.fullName}` : undefined}
                   onPress={() => navigation.navigate("CustomWorkoutDetails", { customWorkoutId: item.id })}
                 />
               ))}

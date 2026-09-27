@@ -18,6 +18,37 @@ Fit Nerve is an Expo-powered React Native experience that uses `nativewind`, `zu
    - `npm run ios`
    - `npm run web`
 
+## Environment variables
+
+`EXPO_PUBLIC_*` values are inlined into the bundle when Expo starts, so restart with `npx expo start --web --clear` after changing them. Never commit `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `EXPO_PUBLIC_API_BASE_URL` | Backend base URL, e.g. `http://localhost:4000/api/v1` for local, or the deployed API. A phone needs your PC's LAN IP, not `localhost`. |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, `_IOS_`, `_WEB_` | Google OAuth client IDs. The Google Calendar flow currently fetches IDs from the backend, so these are kept for consistency. |
+| `EXPO_TOKEN` | Only for non-interactive EAS/CI runs. Use a token from the Expo account that owns the project. |
+
+Cloud builds (EAS) and web deploys (Vercel) do **not** read your local `.env`. Set the same variables there:
+- EAS: `npx eas env:create --environment preview --name EXPO_PUBLIC_API_BASE_URL --value "<url>" --visibility plaintext`
+- Vercel: Project Settings → Environment Variables (`EXPO_PUBLIC_API_BASE_URL` is the one that matters).
+
+## Google Calendar
+
+The Connect button on the Appointments screen runs Google's authorization in the browser (code + PKCE) and sends the result to the backend, which stores the tokens. No Google token reaches the app.
+- Android/iOS return to the app through the `com.fitnerve.app:/oauthredirect` scheme (registered via `scheme` in `app.json`). Changing schemes needs a new native build.
+- Web returns to the site's own origin, which must be registered on the Google **Web** client.
+- Backend and Google Cloud setup: see the backend README.
+
+## Health Connect (Android only)
+
+Steps sync from Android Health Connect; the browser and iOS cannot read it. The permissions (`READ_STEPS`, `READ_ACTIVE_CALORIES_BURNED`, `READ_WEIGHT`, `READ_HEIGHT`) are declared in `app.json` under `android.permissions`, because EAS regenerates `android/` from that file. Users grant access from the Health Connect prompt when tapping **Sync**.
+
+## Builds and deployment
+
+- **Android APK:** `npx eas build --platform android --profile preview`. The `eas-build` GitHub Action in the monorepo does this on pushes touching `frontend/`, using an `EXPO_TOKEN` repository secret.
+- **Expo account:** the project is linked to an EAS project via `extra.eas.projectId` and `owner` in `app.json`. Switching accounts means re-running `npx eas init` and re-creating the EAS env vars.
+- **Web:** `vercel.json` runs `npx expo export -p web` and serves `dist`. Do not delete it, since Vercel depends on it.
+
 ## Project structure
 
 - `App.tsx` — entry point handled by Expo.

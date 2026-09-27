@@ -3,13 +3,17 @@ import { authedRequest } from "./httpClient";
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
 
 export type UpcomingCalendarItem = {
+  // Google Calendar events are merged in by the backend with ids prefixed "google:".
   id: string;
-  type: "APPOINTMENT" | "WORKOUT";
+  type: "APPOINTMENT" | "WORKOUT" | "GOOGLE_EVENT";
   title: string;
   coach: string | null;
   scheduledAt: string;
-  durationMinutes: number;
+  // null for all-day Google events (they carry a date but no start/end time).
+  durationMinutes: number | null;
   status: string;
+  // Only present on Google events.
+  source?: "GOOGLE_CALENDAR";
 };
 
 export async function getUpcoming(): Promise<UpcomingCalendarItem[]> {

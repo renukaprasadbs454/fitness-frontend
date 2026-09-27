@@ -14,6 +14,7 @@ import { VerifyOtpScreen } from "@/screens/VerifyOtpScreen";
 import { ResetPasswordScreen } from "@/screens/ResetPasswordScreen";
 import { EditProfileScreen } from "@/screens/EditProfileScreen";
 import { CoachProfileScreen } from "@/screens/CoachProfileScreen";
+import { AssignWorkoutScreen } from "@/screens/AssignWorkoutScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { WorkoutsScreen } from "@/screens/WorkoutsScreen";
 import { ChatScreen } from "@/screens/ChatScreen";
@@ -63,6 +64,7 @@ export function AppNavigator() {
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="CoachProfile" component={CoachProfileScreen} />
+      <Stack.Screen name="AssignWorkout" component={AssignWorkoutScreen} />
       <Stack.Screen name="MainTabs">
         {() => (
           <Tabs.Navigator

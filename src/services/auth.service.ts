@@ -5,6 +5,7 @@ export type AuthUser = {
   id?: string;
   fullName?: string;
   name?: string;
+  username?: string;
   email?: string;
   phone?: string;
   role?: string;
@@ -45,6 +46,7 @@ const AUTH_ENDPOINTS = {
   verifyEmail: "/auth/verify-email",
   resendOtp: "/auth/resend-otp",
   forgotPassword: "/auth/forgot-password",
+  verifyResetCode: "/auth/verify-reset-code",
   resetPassword: "/auth/reset-password",
   refresh: "/auth/refresh",
   logout: "/auth/logout"
@@ -300,6 +302,18 @@ export async function requestPasswordReset(payload: { email: string }): Promise<
       email: payload.email.trim().toLowerCase(),
       message: extractMessage(response, "Password reset link sent to your email.")
     };
+  } catch (error) {
+    throw normalizeError(error);
+  }
+}
+
+export async function verifyResetCode(payload: { email: string; code: string }) {
+  try {
+    await requestJson<JsonRecord>({
+      path: AUTH_ENDPOINTS.verifyResetCode,
+      method: "POST",
+      body: { email: payload.email.trim().toLowerCase(), code: payload.code.trim() }
+    });
   } catch (error) {
     throw normalizeError(error);
   }

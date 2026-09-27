@@ -6,7 +6,7 @@ import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
 import { useAppStore } from "@/store/appStore";
-import { getAuthErrorMessage, isAuthError } from "@/services/auth.service";
+import { getAuthErrorMessage, isAuthError, verifyResetCode } from "@/services/auth.service";
 
 type Props = NativeStackScreenProps<RootStackParamList, "VerifyOtp">;
 
@@ -47,7 +47,8 @@ export function VerifyOtpScreen({ navigation, route }: Props) {
         return;
       }
 
-      // Password reset codes are verified together with the new password on the next screen.
+      // Check the code now so a wrong one never reaches the new-password screen.
+      await verifyResetCode({ email, code: code.trim() });
       navigation.navigate("ResetPassword", { email, code: code.trim() });
     } catch (error) {
       setFormError(isAuthError(error) ? error.message : getAuthErrorMessage(error, "Invalid or expired code."));
@@ -93,6 +94,9 @@ export function VerifyOtpScreen({ navigation, route }: Props) {
         <Text className={`text-sm font-semibold ${cooldown > 0 ? "text-muted" : "text-primary"}`}>
           {cooldown > 0 ? `Resend code in ${cooldown}s` : isResending ? "Sending..." : "Resend code"}
         </Text>
+      </Pressable>
+      <Pressable onPress={() => navigation.goBack()} className="mt-4 self-center">
+        <Text className="text-sm font-semibold text-primary">Back</Text>
       </Pressable>
     </AuthScreenLayout>
   );

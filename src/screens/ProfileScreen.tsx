@@ -55,6 +55,7 @@ export function ProfileScreen() {
       {isCoach ? (
         <CoachProfileCard
           name={profile.name}
+          username={profile.username}
           coach={coachProfile}
           profileImageUri={profile.profileImageUri}
           onEdit={() => navigation.navigate("CoachProfile")}
@@ -62,6 +63,7 @@ export function ProfileScreen() {
       ) : (
         <ProfileCard
           name={profile.name}
+          username={profile.username}
           goal={profile.goalSummary}
           weight={profile.weight}
           height={profile.height}
@@ -72,7 +74,7 @@ export function ProfileScreen() {
 
       {isCoach ? null : (
         <>
-          <SectionHeader title="Progress Statistics" />
+          <SectionHeader title="Progress Statistics" onPressAction={() => navigation.navigate("ProgressTracker")} />
           <View className="mb-3 flex-row">
             <View className="mr-3 flex-1 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
               <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Sessions</Text>
@@ -143,12 +145,13 @@ export function ProfileScreen() {
 
 type CoachProfileCardProps = {
   name: string;
+  username?: string;
   coach?: Coach;
   profileImageUri?: string;
   onEdit: () => void;
 };
 
-function CoachProfileCard({ name, coach, profileImageUri, onEdit }: CoachProfileCardProps) {
+function CoachProfileCard({ name, username, coach, profileImageUri, onEdit }: CoachProfileCardProps) {
   return (
     <LinearGradient colors={["#0D1B2A", "#1D4ED8", "#06B6D4"]} className="rounded-[32px] p-5 shadow-card shadow-slate-900/10">
       <Pressable
@@ -173,6 +176,7 @@ function CoachProfileCard({ name, coach, profileImageUri, onEdit }: CoachProfile
           <Text className="text-xs font-semibold uppercase tracking-[1px] text-white">Coach</Text>
         </View>
       </View>
+      {username ? <Text className="text-sm text-sky-200">{`@${username}`}</Text> : null}
       <Text className="mt-1 text-sm text-sky-100" numberOfLines={2}>
         {coach?.bio?.trim() ? coach.bio : "Add a bio so clients know your coaching style."}
       </Text>

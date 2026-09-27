@@ -6,7 +6,7 @@ import { AuthScreenLayout } from "@/components/AuthScreenLayout";
 import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
-import { MIN_PASSWORD_LENGTH } from "@/constants/auth";
+import { getPasswordRuleError } from "@/constants/auth";
 import { useAppStore } from "@/store/appStore";
 import { getAuthErrorFieldErrors, getAuthErrorMessage, isAuthError } from "@/services/auth.service";
 
@@ -54,8 +54,11 @@ export function RegisterScreen({ navigation }: Props) {
 
     if (!password.trim()) {
       nextErrors.password = "Password is required.";
-    } else if (password.length < MIN_PASSWORD_LENGTH) {
-      nextErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    } else {
+      const passwordRuleError = getPasswordRuleError(password);
+      if (passwordRuleError) {
+        nextErrors.password = passwordRuleError;
+      }
     }
 
     if (!confirmPassword.trim()) {
@@ -65,7 +68,8 @@ export function RegisterScreen({ navigation }: Props) {
     }
 
     setErrors(nextErrors);
-    setFormError(undefined);
+    // Repeat the first problem next to the button so it is visible without scrolling.
+    setFormError(Object.values(nextErrors).find(Boolean));
 
     if (Object.keys(nextErrors).length === 0) {
       setIsSubmitting(true);
