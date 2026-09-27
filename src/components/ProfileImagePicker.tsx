@@ -6,9 +6,10 @@ type Props = {
   uri?: string;
   size?: number;
   onPress?: () => void;
+  onRemove?: () => void;
 };
 
-export function ProfileImagePicker({ uri, size = 112, onPress }: Props) {
+export function ProfileImagePicker({ uri, size = 112, onPress, onRemove }: Props) {
   return (
     <View className="items-center">
       <View
@@ -30,6 +31,17 @@ export function ProfileImagePicker({ uri, size = 112, onPress }: Props) {
       >
         <MaterialCommunityIcons name="camera-outline" size={18} color="#FFFFFF" />
       </Pressable>
+      {uri && onRemove ? (
+        <Pressable
+          onPress={onRemove}
+          style={({ pressed }) => ({
+            transform: [{ scale: pressed ? 0.96 : 1 }]
+          })}
+          className="absolute bottom-0 left-0 h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-rose-500 shadow-soft shadow-slate-900/10"
+        >
+          <MaterialCommunityIcons name="trash-can-outline" size={18} color="#FFFFFF" />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

@@ -13,10 +13,11 @@ import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
 import { pickImageFromLibrary } from "@/utils/imagePicker";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
-import { uploadFile } from "@/services/media.service";
+import { deleteProfileImage, uploadFile } from "@/services/media.service";
 import { updateMe } from "@/services/user.service";
 import { resolveMediaUrl } from "@/services/apiClient";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import { confirmAction } from "@/utils/alerts";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "EditProfile">;
 
@@ -53,6 +54,7 @@ export function EditProfileScreen() {
   const [errors, setErrors] = useState<{ name?: string; username?: string; age?: string; weight?: string; height?: string }>({});
   const [formError, setFormError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
+  const [isRemovingImage, setIsRemovingImage] = useState(false);
 
   const selectedGoals = useMemo(() => new Set(fitnessGoals), [fitnessGoals]);
 
@@ -70,6 +72,35 @@ export function EditProfileScreen() {
     }
 
     setProfileImageUri(uri);
+  };
+
+  const handleRemoveProfileImage = () => {
+    confirmAction(
+      "Remove profile picture",
+      "Are you sure you want to remove your current profile picture?",
+      async () => {
+        setFormError(undefined);
+
+        // A picked-but-unsaved image has nothing on the server to delete.
+        if (!profile.profileImageUri) {
+          setProfileImageUri(undefined);
+          return;
+        }
+
+        setIsRemovingImage(true);
+
+        try {
+          await deleteProfileImage();
+          updateProfileImage(undefined);
+          setProfileImageUri(undefined);
+        } catch (error) {
+          setFormError(getAuthErrorMessage(error, "Unable to remove your profile picture. Please try again."));
+        } finally {
+          setIsRemovingImage(false);
+        }
+      },
+      "Remove"
+    );
   };
 
   const handleSaveChanges = async () => {
@@ -158,7 +189,7 @@ export function EditProfileScreen() {
 
         <View className="rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
           <View className="mb-6 items-center">
-            <ProfileImagePicker uri={profileImageUri} onPress={handlePickProfileImage} />
+            <ProfileImagePicker uri={profileImageUri} onPress={handlePickProfileImage} onRemove={handleRemoveProfileImage} />
           </View>
           <InputField
             label="Name"
@@ -252,7 +283,7 @@ export function EditProfileScreen() {
           </View>
 
           {formError ? <Text className="mb-4 px-2 text-sm text-orange-500">{formError}</Text> : null}
-          <PrimaryButton title="Save Changes" onPress={handleSaveChanges} loading={isSaving} />
+          <PrimaryButton title="Save Changes" onPress={handleSaveChanges} loading={isSaving} disabled={isRemovingImage} />
         </View>
       </ScrollView>
     </SafeAreaView>

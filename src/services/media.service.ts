@@ -42,3 +42,7 @@ export async function uploadFile(uri: string, type: MediaType): Promise<Media> {
 export async function deleteMedia(mediaId: string): Promise<void> {
   await authedRequest<ApiEnvelope<null>>({ path: `/uploads/${mediaId}`, method: "DELETE" });
 }
+
+export async function deleteProfileImage(): Promise<void> {
+  await authedRequest<ApiEnvelope<null>>({ path: "/uploads/profile-image", method: "DELETE" });
+}

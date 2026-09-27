@@ -68,7 +68,7 @@ type AppState = {
     fitnessGoals: string[];
     profileImageUri?: string;
   }) => Promise<void>;
-  updateProfileImage: (uri: string) => void;
+  updateProfileImage: (uri: string | undefined) => void;
   logout: () => Promise<void>;
 };
 
@@ -145,9 +145,11 @@ function mapUserToProfile(user: AuthUser | null | undefined, previousProfile: Pr
         : previousProfile.height,
     gender: genderLabel && genderLabel.trim() ? genderLabel : previousProfile.gender,
     profileImageUri:
-      typeof serverProfile.profileImageUrl === "string" && serverProfile.profileImageUrl
-        ? resolveMediaUrl(serverProfile.profileImageUrl)
-        : previousProfile.profileImageUri,
+      serverProfile.profileImageUrl === null
+        ? undefined
+        : typeof serverProfile.profileImageUrl === "string" && serverProfile.profileImageUrl
+          ? resolveMediaUrl(serverProfile.profileImageUrl)
+          : previousProfile.profileImageUri,
     fitnessGoals
   };
 }
