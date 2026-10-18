@@ -17,8 +17,11 @@ export type Appointment = {
   reminderSentAt: string | null;
   createdAt: string;
   updatedAt: string;
-  coach: { user: { fullName: string } };
-  user: { fullName: string; email: string };
+  // Join link for the session; GOOGLE_MEET links are generated per session by the platform.
+  meetingLink: string | null;
+  meetingProvider: "MANUAL" | "GOOGLE_MEET" | null;
+  coach: { user: { fullName: string; email?: string } };
+  user: { id?: string; fullName: string; email: string };
 };
 
 export type CreateAppointmentPayload = {
@@ -38,16 +41,82 @@ export async function createAppointment(payload: CreateAppointmentPayload): Prom
   return response.data;
 }
 
-export async function getAppointments(params: { status?: AppointmentStatus; page?: number; limit?: number } = {}) {
+// Coaches see the sessions clients booked with them, not ones they booked themselves.
+export async function getAppointments(params: { status?: AppointmentStatus; page?: number; limit?: number; asCoach?: boolean } = {}) {
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
 
+  const base = params.asCoach ? "/coaches/me/appointments" : "/appointments";
   const response = await authedRequest<ApiEnvelope<Appointment[]>>({
-    path: `/appointments${query.toString() ? `?${query}` : ""}`
+    path: `${base}${query.toString() ? `?${query}` : ""}`
   });
   return { items: response.data, meta: response.meta };
+}
+
+export type ScheduleSessionsPayload = {
+  userId: string;
+  title: string;
+  scheduledAt: string;
+  durationMinutes?: number;
+  notes?: string;
+  /** Extra weekly sessions after the first (0 = just one). */
+  repeatWeeks?: number;
+  /** Optional link used for every session; leave out to get a Google Meet link per session when connected. */
+  meetingLink?: string;
+};
+
+export type ScheduleSessionsResult = {
+  created: Appointment[];
+  skipped: { scheduledAt: string; reason: string }[];
+};
+
+export type SchedulableClient = { id: string; fullName: string; email: string; username: string; assigned: boolean };
+
+/**
+ * Coach: the clients you can schedule sessions with (assigned to you, or booked with you).
+ * canScheduleAnyone is true for the head coach, who can also find any other client by searching.
+ */
+export async function getSchedulableClients(): Promise<{ clients: SchedulableClient[]; canScheduleAnyone: boolean }> {
+  const response = await authedRequest<ApiEnvelope<{ clients: SchedulableClient[]; canScheduleAnyone: boolean }>>({
+    path: "/appointments/sessions/clients"
+  });
+  return response.data;
+}
+
+/** Coach: put one session, or a weekly series, on a client's calendar (created confirmed). */
+export async function scheduleSessions(payload: ScheduleSessionsPayload): Promise<ScheduleSessionsResult> {
+  const response = await authedRequest<ApiEnvelope<ScheduleSessionsResult>>({
+    path: "/appointments/sessions",
+    method: "POST",
+    body: payload
+  });
+  return response.data;
+}
+
+export async function getMeetingStatus(): Promise<{ googleMeetConnected: boolean }> {
+  const response = await authedRequest<ApiEnvelope<{ googleMeetConnected: boolean }>>({ path: "/appointments/meeting-status" });
+  return response.data;
+}
+
+/** Coach/admin: set a pasted meeting link, or clear it with null. */
+export async function setMeetingLink(id: string, meetingLink: string | null): Promise<Appointment> {
+  const response = await authedRequest<ApiEnvelope<Appointment>>({
+    path: `/appointments/${id}/meeting-link`,
+    method: "PATCH",
+    body: { meetingLink }
+  });
+  return response.data;
+}
+
+/** Coach/admin: create a unique Google Meet link through the platform's Google account. */
+export async function generateMeetingLink(id: string): Promise<Appointment> {
+  const response = await authedRequest<ApiEnvelope<Appointment>>({
+    path: `/appointments/${id}/meeting-link/generate`,
+    method: "POST"
+  });
+  return response.data;
 }
 
 export async function getAppointmentById(id: string): Promise<Appointment> {

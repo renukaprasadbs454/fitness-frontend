@@ -12,6 +12,7 @@ export type RootStackParamList = {
   EditProfile: undefined;
   CoachProfile: undefined;
   AssignWorkout: undefined;
+  ScheduleSession: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   BMICalculator: undefined;
   CalorieCalculator: undefined;
@@ -26,7 +27,8 @@ export type RootStackParamList = {
   Activity: undefined;
   ActivityFeed: undefined;
   Privacy: undefined;
-  PaymentMethods: undefined;
+  Packages: undefined;
+  PaymentMethods: { packageId?: string } | undefined;
   HelpCenter: undefined;
   Coaches: undefined;
   CoachDetail: { coachId: string };
@@ -38,7 +40,7 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Home: undefined;
   Workouts: undefined;
-  Chat: undefined;
+  Chat: { roomId?: string } | undefined;
   Appointments: undefined;
   Profile: undefined;
 };

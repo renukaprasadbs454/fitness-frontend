@@ -1,5 +1,5 @@
 import { Pressable, View } from "react-native";
-import { Image } from "expo-image";
+import { RemoteImage } from "@/components/RemoteImage";
 import MaterialCommunityIcons from "@/components/Icon";
 
 type Props = {
@@ -17,13 +17,15 @@ export function ProfileImagePicker({ uri, size = 112, onPress, onRemove }: Props
         className="items-center justify-center overflow-hidden bg-slate-100 shadow-soft shadow-slate-900/5"
       >
         {uri ? (
-          <Image source={{ uri }} style={{ height: size, width: size }} contentFit="cover" transition={150} />
+          <RemoteImage uri={uri} fallbackIcon="account" style={{ height: size, width: size }} />
         ) : (
           <MaterialCommunityIcons name="account" size={size * 0.42} color="#94A3B8" />
         )}
       </View>
       <Pressable
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel="Change profile photo"
         style={({ pressed }) => ({
           transform: [{ scale: pressed ? 0.96 : 1 }]
         })}
@@ -34,6 +36,8 @@ export function ProfileImagePicker({ uri, size = 112, onPress, onRemove }: Props
       {uri && onRemove ? (
         <Pressable
           onPress={onRemove}
+          accessibilityRole="button"
+          accessibilityLabel="Remove profile photo"
           style={({ pressed }) => ({
             transform: [{ scale: pressed ? 0.96 : 1 }]
           })}

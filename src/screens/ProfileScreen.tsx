@@ -14,10 +14,11 @@ import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { getMyCoachProfile, type Coach } from "@/services/coach.service";
 
 const achievements = ["30-day consistency streak", "4kg weight loss", "12 completed coach sessions"];
-const userSettings = ["Notifications", "Privacy", "Payment Methods", "Help Center"];
+const userSettings = ["Membership Plans", "Notifications", "Privacy", "Payment Methods", "Help Center"];
 const coachSettings = ["Notifications", "Privacy", "Payout Details", "Help Center"];
 
 const SETTINGS_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
+  "Membership Plans": { icon: "star-outline", bg: "bg-blue-50", color: "#2563EB" },
   Notifications: { icon: "bell-outline", bg: "bg-sky-50", color: "#0EA5E9" },
   Privacy: { icon: "shield-lock-outline", bg: "bg-emerald-50", color: "#22C55E" },
   "Payment Methods": { icon: "credit-card-outline", bg: "bg-violet-50", color: "#7C3AED" },
@@ -34,6 +35,7 @@ export function ProfileScreen() {
   const refreshProfile = useAppStore((state) => state.refreshProfile);
   const role = useAppStore((state) => state.authUser?.role ?? "USER");
   const isCoach = role === "COACH";
+  const assignedCoach = useAppStore((state) => state.authUser?.assignedCoach as { id: string; user?: { fullName?: string } } | null | undefined);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [coachProfile, setCoachProfile] = useState<Coach>();
 
@@ -72,6 +74,27 @@ export function ProfileScreen() {
         />
       )}
 
+      {!isCoach && assignedCoach ? (
+        <>
+          <SectionHeader title="Your Coach" />
+          <Pressable
+            onPress={() => navigation.navigate("CoachDetail", { coachId: assignedCoach.id })}
+            className="mb-3 flex-row items-center justify-between rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5"
+          >
+            <View className="flex-row items-center">
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-[14px] bg-emerald-50">
+                <MaterialCommunityIcons name="account-heart" size={18} color="#059669" />
+              </View>
+              <View>
+                <Text className="text-sm font-semibold text-slate-900">{assignedCoach.user?.fullName ?? "Your coach"}</Text>
+                <Text className="mt-0.5 text-xs text-muted">View profile, message, or report a problem</Text>
+              </View>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color="#CBD5E1" />
+          </Pressable>
+        </>
+      ) : null}
+
       {isCoach ? null : (
         <>
           <SectionHeader title="Progress Statistics" onPressAction={() => navigation.navigate("ProgressTracker")} />
@@ -102,7 +125,8 @@ export function ProfileScreen() {
           <Pressable
             key={item}
             onPress={() => {
-              if (item === "Notifications") navigation.navigate("Notifications");
+              if (item === "Membership Plans") navigation.navigate("Packages");
+              else if (item === "Notifications") navigation.navigate("Notifications");
               else if (item === "Privacy") navigation.navigate("Privacy");
               else if (item === "Payment Methods") navigation.navigate("PaymentMethods");
               else if (item === "Help Center") navigation.navigate("HelpCenter");

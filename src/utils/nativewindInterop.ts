@@ -1,5 +1,6 @@
-import { cssInterop } from "nativewind";
+import { cssInterop, remapProps } from "nativewind";
 import { Image } from "expo-image";
+import { SectionList } from "react-native";
 
 // NativeWind v4 only teaches `className` to React Native's own components
 // (View, Text, react-native's Image, ...) plus SafeAreaView — see
@@ -16,3 +17,11 @@ import { Image } from "expo-image";
 // Registering it here once fixes every `<Image className=...>` in the app
 // (profile avatars, chat images, transformation photos, content covers).
 cssInterop(Image, { className: "style" });
+
+// SectionList is missing from that registry too (FlatList and VirtualizedList are
+// there), so the Appointments list lost its background, side gutters and bottom
+// padding on every platform. Map it the same way NativeWind maps FlatList.
+remapProps(SectionList, {
+  className: "style",
+  contentContainerClassName: "contentContainerStyle"
+});

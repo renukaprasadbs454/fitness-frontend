@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RouteProp, useRoute } from "@react-navigation/native";
-import { Image } from "expo-image";
+import { RemoteImage } from "@/components/RemoteImage";
+import { ImagePreviewModal } from "@/components/ImagePreviewModal";
 import { BackButton } from "@/components/BackButton";
 import { RootStackParamList } from "@/types/navigation";
 import type { PhotoAngle } from "@/services/progress.service";
@@ -13,6 +15,7 @@ const ANGLE_LABELS: Record<PhotoAngle, string> = { FRONT: "Front", LEFT: "Left S
 const ANGLE_ORDER: PhotoAngle[] = ["FRONT", "LEFT", "RIGHT", "BACK"];
 
 export function TransformationSessionDetailScreen() {
+  const [previewUri, setPreviewUri] = useState<string>();
   const route = useRoute<Route>();
   const { session } = route.params;
 
@@ -41,7 +44,7 @@ export function TransformationSessionDetailScreen() {
                 <Text className="mb-3 text-sm font-semibold text-slate-900">{ANGLE_LABELS[angle]}</Text>
                 <View className="h-48 items-center justify-center overflow-hidden rounded-[24px] border border-dashed border-slate-300 bg-slate-50">
                   {photo ? (
-                    <Image source={{ uri: photo.url }} className="h-full w-full" contentFit="cover" transition={150} />
+                    <RemoteImage uri={photo.url} onPress={() => setPreviewUri(photo.url)} style={{ width: "100%", height: "100%" }} />
                   ) : (
                     <Text className="text-sm text-muted">Not captured</Text>
                   )}
@@ -51,6 +54,7 @@ export function TransformationSessionDetailScreen() {
           })}
         </View>
       </ScrollView>
+      <ImagePreviewModal uri={previewUri} visible={Boolean(previewUri)} onClose={() => setPreviewUri(undefined)} />
     </SafeAreaView>
   );
 }

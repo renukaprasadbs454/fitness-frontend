@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { AppState, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CompositeNavigationProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -79,6 +79,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
   const quickActions = [
     { title: "Coach Profile", subtitle: "Bio, specialties & availability", icon: "account-heart", action: () => navigation.navigate("CoachProfile"), bg: "bg-sky-50", color: "#0EA5E9" },
     { title: "Messages", subtitle: "Reply to clients", icon: "chat-processing", action: () => navigation.navigate("Chat"), bg: "bg-violet-50", color: "#7C3AED" },
+    { title: "Schedule", subtitle: "Set up client sessions", icon: "calendar-plus", action: () => navigation.navigate("ScheduleSession"), bg: "bg-emerald-50", color: "#059669" },
     { title: "Learn", subtitle: "Blogs & tips", icon: "book-open-variant", action: () => navigation.navigate("Content"), bg: "bg-amber-50", color: "#D97706" }
   ];
 
@@ -180,6 +181,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   }, [loadTodaySteps]);
 
   return (
+    <View className="flex-1 bg-background">
     <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <DashboardHeader onPressNotifications={() => navigation.navigate("Notifications")} />
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
@@ -205,7 +207,28 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
             </Text>
           </View>
         </View>
+        {upcoming?.type === "APPOINTMENT" && upcoming.meetingLink ? (
+          <Pressable
+            onPress={() => upcoming.meetingLink && Linking.openURL(upcoming.meetingLink).catch(() => undefined)}
+            accessibilityRole="link"
+            className="mt-3 flex-row items-center justify-center rounded-[20px] bg-white px-4 py-3"
+          >
+            <MaterialCommunityIcons name="video-outline" size={18} color="#047857" />
+            <Text className="ml-2 text-sm font-bold text-emerald-700">Join session</Text>
+          </Pressable>
+        ) : null}
       </LinearGradient>
+
+      <Pressable
+        onPress={() => navigation.navigate("Packages")}
+        className="mt-4 flex-row items-center justify-between rounded-[26px] border border-primary/20 bg-white p-4 shadow-soft shadow-slate-900/5"
+      >
+        <View className="flex-1 pr-3">
+          <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-primary">Membership</Text>
+          <Text className="mt-1 text-base font-semibold text-text">Save up to 58% on longer plans</Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color="#2563EB" />
+      </Pressable>
 
       <SectionHeader
         title="Today's Stats"
@@ -273,5 +296,16 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
         </View>
       ))}
     </ScrollView>
+      <Pressable
+        onPress={() => navigation.navigate("Booking")}
+        accessibilityRole="button"
+        accessibilityLabel="Book Appointment"
+        style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
+        className="absolute bottom-5 right-5 flex-row items-center rounded-full bg-primary px-5 py-4 shadow-card shadow-slate-900/20"
+      >
+        <MaterialCommunityIcons name="calendar-month" size={18} color="#FFFFFF" />
+        <Text className="ml-2 text-sm font-semibold text-white">Book Appointment</Text>
+      </Pressable>
+    </View>
   );
 }

@@ -11,7 +11,7 @@ import { ProfileImagePicker } from "@/components/ProfileImagePicker";
 import { FITNESS_GOAL_OPTIONS, GENDER_OPTIONS } from "@/constants/profile";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
-import { pickImageFromLibrary } from "@/utils/imagePicker";
+import { pickImage, type PickedImage } from "@/utils/imagePicker";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { deleteProfileImage, uploadFile } from "@/services/media.service";
 import { updateMe } from "@/services/user.service";
@@ -50,6 +50,8 @@ export function EditProfileScreen() {
   const [height, setHeight] = useState(profile.height.replace(/cm$/i, ""));
   const [gender, setGender] = useState(profile.gender);
   const [profileImageUri, setProfileImageUri] = useState<string | undefined>(profile.profileImageUri);
+  // The newly picked photo, uploaded on Save; profileImageUri is what the preview shows.
+  const [pickedImage, setPickedImage] = useState<PickedImage>();
   const [fitnessGoals, setFitnessGoals] = useState<string[]>(profile.fitnessGoals);
   const [errors, setErrors] = useState<{ name?: string; username?: string; age?: string; weight?: string; height?: string }>({});
   const [formError, setFormError] = useState<string>();
@@ -65,13 +67,14 @@ export function EditProfileScreen() {
   };
 
   const handlePickProfileImage = async () => {
-    const uri = await pickImageFromLibrary();
+    const image = await pickImage({ aspect: [1, 1] });
 
-    if (!uri) {
+    if (!image) {
       return;
     }
 
-    setProfileImageUri(uri);
+    setPickedImage(image);
+    setProfileImageUri(image.uri);
   };
 
   const handleRemoveProfileImage = () => {
@@ -143,8 +146,8 @@ export function EditProfileScreen() {
     try {
       let uploadedImageUrl: string | undefined;
 
-      if (profileImageUri && profileImageUri !== profile.profileImageUri) {
-        const media = await uploadFile(profileImageUri, "PROFILE_IMAGE");
+      if (pickedImage && profileImageUri === pickedImage.uri) {
+        const media = await uploadFile(pickedImage, "PROFILE_IMAGE");
         uploadedImageUrl = resolveMediaUrl(media.url);
       }
 

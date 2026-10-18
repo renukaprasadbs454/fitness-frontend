@@ -23,11 +23,16 @@ export type Coach = {
   experienceYears: number | null;
   profileImageUrl: string | null;
   isAcceptingClients: boolean;
+  isHeadCoach?: boolean;
+  /** Note sent to a client in Chats when they book a session with this coach. */
+  bookingMessage?: string | null;
   createdAt: string;
   updatedAt: string;
   user: { fullName: string; email: string };
   availability: CoachAvailabilitySlot[];
 };
+
+export type AssignedCoach = { id: string; userId: string; user: { fullName: string; email: string } };
 
 export async function getCoaches(params: { page?: number; limit?: number; specialty?: string; sortBy?: "createdAt" | "experienceYears"; sortOrder?: "asc" | "desc" } = {}) {
   const query = new URLSearchParams();
@@ -65,6 +70,7 @@ export type UpdateCoachProfilePayload = {
   specialties?: string[];
   experienceYears?: number;
   isAcceptingClients?: boolean;
+  bookingMessage?: string | null;
 };
 
 export async function updateMyCoachProfile(payload: UpdateCoachProfilePayload): Promise<Coach> {

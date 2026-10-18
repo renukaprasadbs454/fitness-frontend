@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
 import { GoalChip } from "@/components/GoalChip";
@@ -8,6 +10,15 @@ import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { confirmAction, notify } from "@/utils/alerts";
+import { RootStackParamList } from "@/types/navigation";
+import {
+  checkoutPackage,
+  formatDuration,
+  formatPrice,
+  getPackages,
+  type CheckoutResult,
+  type MembershipPackage
+} from "@/services/package.service";
 
 type Brand = "VISA" | "MASTERCARD" | "UPI";
 
@@ -34,11 +45,44 @@ function initialMethods(): PaymentMethod[] {
 }
 
 export function PaymentMethodsScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const packageId = useRoute<RouteProp<RootStackParamList, "PaymentMethods">>().params?.packageId;
+  const isCheckout = Boolean(packageId);
+
   const [methods, setMethods] = useState<PaymentMethod[]>(initialMethods());
+  const [selectedMethodId, setSelectedMethodId] = useState<string>("pm-1");
+  const [pkg, setPkg] = useState<MembershipPackage>();
+  const [isPaying, setIsPaying] = useState(false);
+  const [order, setOrder] = useState<CheckoutResult>();
   const [isAdding, setIsAdding] = useState(false);
   const [brand, setBrand] = useState<Brand>("VISA");
   const [cardNumber, setCardNumber] = useState("");
   const [expiry, setExpiry] = useState("");
+
+  useEffect(() => {
+    if (!packageId) return;
+    getPackages()
+      .then((items) => setPkg(items.find((p) => p.id === packageId)))
+      .catch(() => notify("Could not load your plan", "Please go back and try again."));
+  }, [packageId]);
+
+  const selectedMethod = methods.find((m) => m.id === selectedMethodId) ?? methods[0];
+
+  const handlePay = async () => {
+    if (!packageId || !selectedMethod) {
+      notify("Select a payment method", "Choose or add a payment method to continue.");
+      return;
+    }
+
+    setIsPaying(true);
+    try {
+      setOrder(await checkoutPackage(packageId, selectedMethod.brand === "UPI" ? "UPI" : "CARD"));
+    } catch (err) {
+      notify("Payment failed", err instanceof Error ? err.message : "Please try again.");
+    } finally {
+      setIsPaying(false);
+    }
+  };
 
   const resetForm = () => {
     setBrand("VISA");
@@ -53,10 +97,12 @@ export function PaymentMethodsScreen() {
       return;
     }
 
+    const id = `pm-${Date.now()}`;
     setMethods((current) => [
       ...current,
-      { id: `pm-${Date.now()}`, brand, last4: digits.slice(-4), expiry: brand === "UPI" ? undefined : expiry.trim() || undefined }
+      { id, brand, last4: digits.slice(-4), expiry: brand === "UPI" ? undefined : expiry.trim() || undefined }
     ]);
+    setSelectedMethodId(id);
     resetForm();
     setIsAdding(false);
   };
@@ -70,12 +116,52 @@ export function PaymentMethodsScreen() {
     );
   };
 
+  if (order) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center bg-background px-8" edges={["left", "right"]}>
+        <View className="mb-5 h-20 w-20 items-center justify-center rounded-full bg-emerald-50">
+          <MaterialCommunityIcons name="check-circle" size={44} color="#22C55E" />
+        </View>
+        <Text className="text-center text-2xl font-bold text-text">Order placed</Text>
+        <Text className="mt-2 text-center text-sm leading-6 text-muted">
+          {`${order.package.name} plan · ${formatPrice(order.amount, order.currency)}. Your payment is pending confirmation, and we will notify you once it is approved.`}
+        </Text>
+        <View className="mt-8 w-full max-w-sm">
+          <PrimaryButton title="Back to home" onPress={() => navigation.navigate("MainTabs")} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
       <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2">
-        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Payment Methods</Text>
-        <Text className="mb-6 text-sm leading-6 text-muted">Manage the cards and UPI IDs used for coach sessions and bookings.</Text>
+        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">{isCheckout ? "Payment" : "Payment Methods"}</Text>
+        <Text className="mb-6 text-sm leading-6 text-muted">
+          {isCheckout ? "Choose how you would like to pay." : "Manage the cards and UPI IDs used for coach sessions and bookings."}
+        </Text>
+
+        {isCheckout ? (
+          <View className="mb-5 rounded-[24px] bg-white p-4 shadow-soft shadow-slate-900/5">
+            {pkg ? (
+              <>
+                <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Order summary</Text>
+                <View className="mt-2 flex-row items-center justify-between">
+                  <Text className="text-base font-semibold text-text">{`${pkg.name} · ${formatDuration(pkg.durationMonths)}`}</Text>
+                  <Text className="text-lg font-bold text-text">{formatPrice(pkg.price, pkg.currency)}</Text>
+                </View>
+                {pkg.discountPercent > 0 ? (
+                  <Text className="mt-1 text-xs font-semibold text-emerald-600">
+                    {`You save ${formatPrice(pkg.originalPrice - pkg.price, pkg.currency)} (${pkg.discountPercent}% OFF)`}
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <ActivityIndicator color="#2563EB" />
+            )}
+          </View>
+        ) : null}
 
         {methods.length === 0 ? (
           <View className="mb-4 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
@@ -83,9 +169,12 @@ export function PaymentMethodsScreen() {
           </View>
         ) : (
           methods.map((method) => (
-            <View
+            <Pressable
               key={method.id}
-              className="mb-3 flex-row items-center justify-between rounded-[24px] border border-white/80 bg-white p-4 shadow-soft shadow-slate-900/5"
+              onPress={() => setSelectedMethodId(method.id)}
+              className={`mb-3 flex-row items-center justify-between rounded-[24px] border bg-white p-4 shadow-soft shadow-slate-900/5 ${
+                isCheckout && selectedMethod?.id === method.id ? "border-primary" : "border-white/80"
+              }`}
             >
               <View className="flex-1 flex-row items-center pr-3">
                 <View className="mr-3 h-11 w-11 items-center justify-center rounded-[16px] bg-primary/10">
@@ -101,7 +190,7 @@ export function PaymentMethodsScreen() {
               <Pressable onPress={() => handleRemove(method)} hitSlop={8} className="h-9 w-9 items-center justify-center rounded-full bg-slate-50">
                 <MaterialCommunityIcons name="trash-can-outline" size={16} color="#F97316" />
               </Pressable>
-            </View>
+            </Pressable>
           ))
         )}
 
@@ -116,6 +205,17 @@ export function PaymentMethodsScreen() {
         <Text className="mt-4 px-2 text-xs leading-5 text-slate-400">
           Payment methods are stored on this device for display purposes only.
         </Text>
+
+        {isCheckout ? (
+          <View className="mt-6">
+            <PrimaryButton
+              title={pkg ? `Pay ${formatPrice(pkg.price, pkg.currency)}` : "Pay"}
+              onPress={handlePay}
+              loading={isPaying}
+              disabled={!pkg || !selectedMethod}
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
       <Modal visible={isAdding} transparent animationType="slide" onRequestClose={() => setIsAdding(false)}>

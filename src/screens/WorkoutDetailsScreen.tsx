@@ -13,6 +13,8 @@ import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { InputField } from "@/components/InputField";
 import { getWorkoutImage } from "@/utils/workoutImages";
+import { resolveMediaUrl } from "@/services/apiClient";
+import { RemoteImage } from "@/components/RemoteImage";
 import { getExerciseIcon } from "@/utils/exerciseIcons";
 
 const MEAL_TILES = [
@@ -30,7 +32,7 @@ function formatElapsed(seconds: number) {
 
 function getWorkoutVideoUrl(workout: WorkoutPlan): string {
   if (workout.videoUrl && workout.videoUrl.trim() !== "") {
-    return workout.videoUrl;
+    return resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl;
   }
   const query = (workout.title || workout.category || "workout").toLowerCase().trim();
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
@@ -183,10 +185,11 @@ export function WorkoutDetailsScreen() {
         {(() => {
           const localImageConfig = getWorkoutImage(workout.category || workout.title);
 
-          if (workout.imageUrl && (workout.imageUrl.startsWith("http") || workout.imageUrl.startsWith("file"))) {
+          const heroUrl = resolveMediaUrl(workout.imageUrl);
+          if (heroUrl && (heroUrl.startsWith("http") || heroUrl.startsWith("file"))) {
             return (
               <View className="mx-5 mb-6 overflow-hidden rounded-[34px] shadow-card shadow-slate-900/10 h-64">
-                <Image source={{ uri: workout.imageUrl }} className="h-full w-full" resizeMode="cover" />
+                <RemoteImage uri={heroUrl} className="h-full w-full" />
                 <LinearGradient colors={["transparent", "rgba(0,0,0,0.55)"]} className="absolute inset-0 justify-end p-6">
                   <View className="self-start rounded-full bg-white/20 px-4 py-2 border border-white/30">
                     <Text className="text-sm font-semibold text-white">{workout.difficulty}</Text>
@@ -250,7 +253,7 @@ export function WorkoutDetailsScreen() {
 
           {/* ── VIDEO PLAYER / YOUTUBE CARD ────────────────── */}
           {workout.videoUrl ? (
-            <WorkoutVideoPlayer videoUrl={workout.videoUrl} accent={workout.accent} />
+            <WorkoutVideoPlayer videoUrl={resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl} accent={workout.accent} />
           ) : (
             <Pressable
               onPress={handleOpenVideo}

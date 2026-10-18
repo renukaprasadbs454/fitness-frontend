@@ -8,11 +8,15 @@ import { createAppointment } from "@/services/appointment.service";
 import { createRoom } from "@/services/chat.service";
 import { getCoaches, getCoachAvailability, type Coach, type CoachAvailabilitySlot, type DayOfWeek } from "@/services/coach.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import { getFavoriteCoachIds, setCoachFavorite } from "@/services/engagement.service";
+import MaterialCommunityIcons from "@/components/Icon";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { useAppStore } from "@/store/appStore";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "Booking">;
 
@@ -72,6 +76,25 @@ export function BookingScreen() {
   const route = useRoute<Route>();
 
   const [coaches, setCoaches] = useState<Coach[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const assignedCoachId = useAppStore((state) => (state.authUser?.assignedCoachId as string | undefined) ?? undefined);
+
+  // Favourites always sit at the top (original order kept within each group), updating the moment a star is tapped.
+  const orderedCoaches = useMemo(
+    () => [...coaches].sort((a, b) => Number(favoriteIds.includes(b.id)) - Number(favoriteIds.includes(a.id))),
+    [coaches, favoriteIds]
+  );
+
+  // Star or unstar a coach right from the picker; the star flips immediately and rolls back on failure.
+  const toggleFavorite = async (id: string) => {
+    const next = !favoriteIds.includes(id);
+    setFavoriteIds((ids) => (next ? [...ids, id] : ids.filter((x) => x !== id)));
+    try {
+      setFavoriteIds(await setCoachFavorite(id, next));
+    } catch {
+      setFavoriteIds((ids) => (next ? ids.filter((x) => x !== id) : [...ids, id]));
+    }
+  };
   const [coachId, setCoachId] = useState<string | undefined>(route.params?.coachId);
   const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
@@ -88,10 +111,16 @@ export function BookingScreen() {
   const dayOfWeek = DAY_NAMES[date.getDay()];
 
   useEffect(() => {
-    getCoaches()
-      .then(({ items }) => {
+    // Favourite coaches are listed first (and pre-selected) so they are quick to book again.
+    Promise.all([getCoaches({ limit: 100 }), getFavoriteCoachIds().catch(() => [] as string[])])
+      .then(([{ items }, favorites]) => {
+        setFavoriteIds(favorites);
         setCoaches(items);
-        if (!coachId && items[0]) setCoachId(items[0].id);
+        // Default to the coach assigned to you, then a favourite, then the first in the list.
+        if (!coachId) {
+          const assigned = items.find((c) => c.id === assignedCoachId);
+          setCoachId((assigned ?? items.find((c) => favorites.includes(c.id)) ?? items[0])?.id);
+        }
       })
       .catch(() => undefined)
       .finally(() => setIsLoadingCoaches(false));
@@ -154,13 +183,30 @@ export function BookingScreen() {
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Book Session</Text>
         <Text className="mb-6 text-sm leading-6 text-muted">Quickly schedule a session with your coach.</Text>
 
-        <SectionHeader title="Coach" />
+        <SectionHeader title="Coach" subtitle="Tap the star to add a coach to your favourites" />
         <View className="mb-4 rounded-[20px] bg-white p-4">
           {isLoadingCoaches ? <ActivityIndicator color="#2563EB" /> : null}
-          {coaches.map((c) => (
-            <Pressable key={c.id} onPress={() => setCoachId(c.id)} className={`mb-2 rounded-lg p-3 ${coachId === c.id ? "bg-primary" : "bg-slate-100"}`}>
-              <Text className={`${coachId === c.id ? "text-white" : "text-slate-800"}`}>{c.user.fullName}</Text>
+          {orderedCoaches.map((c) => (
+            <Animated.View key={c.id} layout={LinearTransition.duration(350)}>
+            <Pressable onPress={() => setCoachId(c.id)} className={`mb-2 rounded-lg p-3 ${coachId === c.id ? "bg-primary" : "bg-slate-100"}`}>
+              <View className="flex-row items-center justify-between">
+                <Text className={`flex-1 ${coachId === c.id ? "text-white" : "text-slate-800"}`}>{c.user.fullName}</Text>
+                <Pressable
+                  onPress={() => toggleFavorite(c.id)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={favoriteIds.includes(c.id) ? `Remove ${c.user.fullName} from favourites` : `Add ${c.user.fullName} to favourites`}
+                  className="ml-3 h-8 w-8 items-center justify-center"
+                >
+                  <MaterialCommunityIcons
+                    name={favoriteIds.includes(c.id) ? "star" : "star-outline"}
+                    size={20}
+                    color={favoriteIds.includes(c.id) ? (coachId === c.id ? "#FDE68A" : "#F59E0B") : coachId === c.id ? "#DBEAFE" : "#94A3B8"}
+                  />
+                </Pressable>
+              </View>
             </Pressable>
+            </Animated.View>
           ))}
           {!isLoadingCoaches && coaches.length === 0 ? <Text className="text-sm text-slate-500">No coaches available yet.</Text> : null}
         </View>

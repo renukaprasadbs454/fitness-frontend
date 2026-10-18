@@ -50,6 +50,7 @@ import {
   Megaphone,
   MessageCircle,
   MessagesSquare,
+  Minus,
   Pencil,
   Play,
   PlayCircle,
@@ -72,7 +73,18 @@ import {
   X,
   XCircle,
   Zap,
-  CalendarPlus
+  CalendarPlus,
+  CircleAlert,
+  Copy,
+  ExternalLink,
+  Flag,
+  Headset,
+  ImageOff,
+  LifeBuoy,
+  RefreshCw,
+  Repeat,
+  Ticket,
+  Video
 } from "lucide-react-native";
 
 // @expo/vector-icons' MaterialCommunityIcons font kept failing to render on
@@ -82,6 +94,11 @@ import {
 // loading/registration entirely. This map translates the MDI glyph names
 // already used throughout the app to their closest lucide equivalent, so
 // call sites (`<MaterialCommunityIcons name="..." />`) don't need to change.
+// lucide draws outlines only; the filled star is the same glyph with a fill.
+function StarFilled(props: ComponentProps<typeof Star>) {
+  return <Star {...props} fill={props.color ?? "black"} />;
+}
+
 const ICON_MAP = {
   "check-all": CheckCheck,
   check: Check,
@@ -103,6 +120,8 @@ const ICON_MAP = {
   "calendar-refresh-outline": CalendarSync,
   "trash-can-outline": Trash2,
   plus: Plus,
+  minus: Minus,
+  "calendar-check-outline": CalendarCheck2,
   "chat-outline": MessageCircle,
   "delete-sweep-outline": Eraser,
   "image-outline": Image,
@@ -165,7 +184,19 @@ const ICON_MAP = {
   "fire-circle": Flame,
   "scale-balance": Scale,
   "timer-sand": Hourglass,
-  "trending-up": TrendingUp
+  "trending-up": TrendingUp,
+  star: StarFilled,
+  "flag-outline": Flag,
+  "video-outline": Video,
+  lifebuoy: LifeBuoy,
+  refresh: RefreshCw,
+  "image-off-outline": ImageOff,
+  "content-copy": Copy,
+  "open-in-new": ExternalLink,
+  "swap-horizontal": Repeat,
+  "alert-circle-outline": CircleAlert,
+  headset: Headset,
+  "ticket-outline": Ticket
 } as const satisfies Record<string, ComponentType<ComponentProps<typeof Check>>>;
 
 export type IconName = keyof typeof ICON_MAP;

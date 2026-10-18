@@ -11,7 +11,7 @@ import { TransformationPhotoCard } from "@/components/TransformationPhotoCard";
 import { colors } from "@/theme/colors";
 import { BackButton } from "@/components/BackButton";
 import { RootStackParamList } from "@/types/navigation";
-import { pickImageFromLibrary } from "@/utils/imagePicker";
+import { pickImage } from "@/utils/imagePicker";
 import {
   getProgressPhotoSessions,
   getProgressReport,
@@ -96,16 +96,16 @@ export function ProgressTrackerScreen() {
     });
 
   const handlePickPhoto = async (angle: UiAngle) => {
-    const uri = await pickImageFromLibrary();
+    const image = await pickImage({ aspect: [3, 4] });
 
-    if (!uri) {
+    if (!image) {
       return;
     }
 
     setUploadingAngle(angle);
 
     try {
-      await uploadProgressPhoto(uri, ANGLE_TO_API[angle], activeSessionId);
+      await uploadProgressPhoto(image, ANGLE_TO_API[angle], activeSessionId);
       await loadSessions();
     } catch (err) {
       setError(getAuthErrorMessage(err, "Unable to upload the photo."));

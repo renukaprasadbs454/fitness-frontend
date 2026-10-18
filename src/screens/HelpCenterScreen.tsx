@@ -1,10 +1,25 @@
-import { useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
+import { GoalChip } from "@/components/GoalChip";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
+import {
+  SUPPORT_CATEGORIES,
+  createSupportTicket,
+  deleteSupportTicket,
+  getMySupportTickets,
+  updateSupportTicket,
+  type SupportCategory,
+  type SupportStatus,
+  type SupportTicket
+} from "@/services/engagement.service";
+import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { confirmAction, notify } from "@/utils/alerts";
 
 const SUPPORT_EMAIL = "support@fitnerve.app";
 
@@ -18,16 +33,22 @@ const FAQS: Faq[] = [
     color: "#2563EB"
   },
   {
+    question: "Where do I find the link to join my session?",
+    answer: "Once your coach adds a meeting link, a Join meeting button appears on the session in Appointments and on your Home screen. You'll also get a notification when the link is ready.",
+    icon: "video-outline",
+    color: "#059669"
+  },
+  {
     question: "Can I reschedule or cancel a booked appointment?",
     answer: "Yes. Open it from Upcoming Schedule and use the edit (pencil) or delete (trash) icon to change the title/duration or cancel it.",
     icon: "calendar-edit",
     color: "#0EA5E9"
   },
   {
-    question: "How does assigning a workout to someone else work?",
-    answer: "From Workouts, tap Assign Workout, search for the person by name or email, then send them a workout from the library or build a custom one. They'll see it under \"Assigned to You\" and can edit or remove it from their own list too.",
-    icon: "dumbbell",
-    color: "#7C3AED"
+    question: "What if I have a problem with my coach?",
+    answer: "Open the coach from Coaches and tap \"Report a problem with this coach\". Our team reviews every report and can move you to a different coach.",
+    icon: "flag-outline",
+    color: "#DC2626"
   },
   {
     question: "Why don't I see my steps for today?",
@@ -36,18 +57,19 @@ const FAQS: Faq[] = [
     color: "#F97316"
   },
   {
-    question: "How do I change my BMI, weight, or goal?",
-    answer: "Go to Profile > Edit Profile to update your details, or use the BMI/Calorie calculators from the Home screen's Quick Actions to recalculate.",
-    icon: "scale-bathroom",
-    color: "#EF4444"
-  },
-  {
     question: "Is my data shared with anyone?",
-    answer: "Only coaches you book with and people you exchange workouts with can see relevant details. See the Privacy section under Settings for the full breakdown.",
+    answer: "Only coaches you book with or are assigned to, and people you exchange workouts with, can see relevant details. See the Privacy section under Settings for the full breakdown.",
     icon: "shield-lock-outline",
     color: "#22C55E"
   }
 ];
+
+const STATUS_STYLE: Record<SupportStatus, { label: string; bg: string; fg: string }> = {
+  OPEN: { label: "Open", bg: "#FEF3C7", fg: "#B45309" },
+  IN_PROGRESS: { label: "In progress", bg: "#DBEAFE", fg: "#1D4ED8" },
+  RESOLVED: { label: "Resolved", bg: "#DCFCE7", fg: "#15803D" },
+  CLOSED: { label: "Closed", bg: "#F1F5F9", fg: "#475569" }
+};
 
 function FaqItem({ question, answer, icon, color }: Faq) {
   const [open, setOpen] = useState(false);
@@ -69,20 +91,205 @@ function FaqItem({ question, answer, icon, color }: Faq) {
   );
 }
 
+function TicketItem({
+  ticket,
+  onEdit,
+  onDelete
+}: {
+  ticket: SupportTicket;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const style = STATUS_STYLE[ticket.status];
+  // Support can no longer be edited once it has replied or started working on it.
+  const canEdit = ticket.status === "OPEN" && !ticket.adminReply;
+  return (
+    <View className="mb-3 rounded-[24px] bg-white p-4 shadow-soft shadow-slate-900/5">
+      <View className="flex-row items-start justify-between">
+        <Text className="flex-1 pr-3 text-sm font-semibold text-slate-900">{ticket.subject}</Text>
+        <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: style.bg }}>
+          <Text className="text-xs font-semibold" style={{ color: style.fg }}>{style.label}</Text>
+        </View>
+      </View>
+      <Text className="mt-1 text-xs text-slate-400">{new Date(ticket.createdAt).toLocaleString()}</Text>
+      <Text className="mt-2 text-sm leading-6 text-slate-600" numberOfLines={3}>{ticket.message}</Text>
+      {ticket.adminReply ? (
+        <View className="mt-3 rounded-2xl bg-blue-50 p-3">
+          <Text className="text-xs font-semibold uppercase tracking-[0.5px] text-primary">Reply from FitNerve</Text>
+          <Text className="mt-1 text-sm leading-6 text-slate-700">{ticket.adminReply}</Text>
+        </View>
+      ) : null}
+      <View className="mt-3 flex-row border-t border-slate-100 pt-3">
+        {canEdit ? (
+          <Pressable
+            onPress={onEdit}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit request ${ticket.subject}`}
+            className="mr-3 flex-1 flex-row items-center justify-center rounded-2xl bg-blue-50 py-2.5"
+          >
+            <MaterialCommunityIcons name="pencil-outline" size={15} color="#1D4ED8" />
+            <Text className="ml-1.5 text-sm font-semibold text-primary">Edit</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete request ${ticket.subject}`}
+          className="flex-1 flex-row items-center justify-center rounded-2xl bg-red-50 py-2.5"
+        >
+          <MaterialCommunityIcons name="trash-can-outline" size={15} color="#DC2626" />
+          <Text className="ml-1.5 text-sm font-semibold text-red-600">Delete</Text>
+        </Pressable>
+      </View>
+      {!canEdit ? <Text className="mt-2 text-center text-[11px] text-slate-400">Editing is closed once support has replied.</Text> : null}
+    </View>
+  );
+}
+
 export function HelpCenterScreen() {
+  const [category, setCategory] = useState<SupportCategory>("GENERAL");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [formError, setFormError] = useState<string>();
+  const [isSending, setIsSending] = useState(false);
+  const [editingId, setEditingId] = useState<string>();
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [isLoadingTickets, setIsLoadingTickets] = useState(true);
+
+  const loadTickets = useCallback(() => {
+    getMySupportTickets()
+      .then(setTickets)
+      .catch(() => undefined)
+      .finally(() => setIsLoadingTickets(false));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTickets();
+    }, [loadTickets])
+  );
+
+  const resetForm = () => {
+    setEditingId(undefined);
+    setSubject("");
+    setMessage("");
+    setCategory("GENERAL");
+    setFormError(undefined);
+  };
+
+  const startEdit = (ticket: SupportTicket) => {
+    setEditingId(ticket.id);
+    setCategory(ticket.category);
+    setSubject(ticket.subject);
+    setMessage(ticket.message);
+    setFormError(undefined);
+  };
+
+  const removeTicket = (ticket: SupportTicket) => {
+    confirmAction(
+      "Delete this request?",
+      `"${ticket.subject}" will be removed for good.`,
+      async () => {
+        try {
+          await deleteSupportTicket(ticket.id);
+          if (editingId === ticket.id) resetForm();
+          loadTickets();
+        } catch (error) {
+          notify("Couldn't delete", getAuthErrorMessage(error, "Please try again."));
+        }
+      },
+      "Delete"
+    );
+  };
+
+  const submit = async () => {
+    if (subject.trim().length < 3) {
+      setFormError("Add a short subject (at least 3 characters).");
+      return;
+    }
+    if (message.trim().length < 10) {
+      setFormError("Describe the problem in a few words (at least 10 characters).");
+      return;
+    }
+    setFormError(undefined);
+    setIsSending(true);
+    try {
+      if (editingId) {
+        await updateSupportTicket(editingId, { category, subject: subject.trim(), message: message.trim() });
+        resetForm();
+        loadTickets();
+        notify("Request updated", "Your changes have been saved.");
+      } else {
+        await createSupportTicket({ category, subject: subject.trim(), message: message.trim() });
+        resetForm();
+        loadTickets();
+        notify("Request sent", "Our team will reply here and send you a notification.");
+      }
+    } catch (error) {
+      setFormError(getAuthErrorMessage(error, "Couldn't send your request. Please try again."));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
-      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2">
+      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2" keyboardShouldPersistTaps="handled">
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Help Center</Text>
-        <Text className="mb-6 text-sm leading-6 text-muted">Answers to common questions, and how to reach us for everything else.</Text>
+        <Text className="mb-6 text-sm leading-6 text-muted">Answers to common questions, and a direct line to our support team.</Text>
+
+        <SectionHeader title="Contact Support" />
+        <View className="mb-4 rounded-[24px] bg-white p-4 shadow-soft shadow-slate-900/5">
+          <Text className="mb-2 text-xs font-semibold uppercase tracking-[0.5px] text-slate-500">Topic</Text>
+          <View className="flex-row flex-wrap">
+            {SUPPORT_CATEGORIES.map((c) => (
+              <GoalChip key={c.value} label={c.label} selected={category === c.value} onPress={() => setCategory(c.value)} />
+            ))}
+          </View>
+          <TextInput
+            value={subject}
+            onChangeText={setSubject}
+            placeholder="Subject"
+            maxLength={150}
+            className="mt-3 rounded-2xl border border-border bg-slate-50 px-4 py-3.5 text-base text-text"
+          />
+          <TextInput
+            value={message}
+            onChangeText={setMessage}
+            placeholder="How can we help?"
+            multiline
+            numberOfLines={5}
+            maxLength={4000}
+            textAlignVertical="top"
+            className="mt-3 min-h-[120px] rounded-2xl border border-border bg-slate-50 px-4 py-3.5 text-base text-text"
+          />
+          {formError ? <Text className="mt-2 text-sm text-red-600">{formError}</Text> : null}
+          <View className="mt-4">
+            <PrimaryButton icon="send" title={editingId ? "Save Changes" : "Send Request"} onPress={submit} loading={isSending} />
+            {editingId ? (
+              <Pressable onPress={resetForm} className="mt-3 items-center py-2">
+                <Text className="text-sm font-semibold text-muted">Cancel editing</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+
+        <SectionHeader title="My Requests" />
+        {isLoadingTickets ? <ActivityIndicator color="#2563EB" /> : null}
+        {!isLoadingTickets && tickets.length === 0 ? (
+          <Text className="mb-4 text-sm text-muted">You haven't contacted support yet.</Text>
+        ) : null}
+        {tickets.map((ticket) => (
+          <TicketItem key={ticket.id} ticket={ticket} onEdit={() => startEdit(ticket)} onDelete={() => removeTicket(ticket)} />
+        ))}
 
         <SectionHeader title="Frequently Asked Questions" />
         {FAQS.map((faq) => (
           <FaqItem key={faq.question} {...faq} />
         ))}
 
-        <SectionHeader title="Still Need Help?" />
+        <SectionHeader title="Other Ways to Reach Us" />
         <Pressable
           onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("FitNerve Support Request")}`)}
           className="mb-3 flex-row items-center rounded-[24px] bg-white p-4 shadow-soft shadow-slate-900/5"

@@ -20,6 +20,7 @@ export function CoachProfileScreen() {
   const [bio, setBio] = useState("");
   const [experienceYears, setExperienceYears] = useState("");
   const [isAcceptingClients, setIsAcceptingClients] = useState(true);
+  const [bookingMessage, setBookingMessage] = useState("");
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [specialtyDraft, setSpecialtyDraft] = useState("");
   const [formError, setFormError] = useState<string>();
@@ -35,6 +36,7 @@ export function CoachProfileScreen() {
           setBio(coach.bio ?? "");
           setExperienceYears(coach.experienceYears != null ? String(coach.experienceYears) : "");
           setIsAcceptingClients(coach.isAcceptingClients);
+          setBookingMessage(coach.bookingMessage ?? "");
           setSpecialties(coach.specialties ?? []);
         })
         .catch((error) => setFormError(getAuthErrorMessage(error, "Unable to load your coach profile.")))
@@ -71,7 +73,8 @@ export function CoachProfileScreen() {
         bio: bio.trim(),
         specialties,
         experienceYears: experienceYears.trim() ? Number(experienceYears) : undefined,
-        isAcceptingClients
+        isAcceptingClients,
+        bookingMessage: bookingMessage.trim() || null
       });
       navigation.goBack();
     } catch (error) {
@@ -141,6 +144,21 @@ export function CoachProfileScreen() {
                 </Pressable>
               }
             />
+
+            <InputField
+              label="Message sent when a client books"
+              placeholder="Welcome! I'm your coach. Feel free to message me here whenever you need guidance."
+              value={bookingMessage}
+              onChangeText={setBookingMessage}
+              multiline
+              numberOfLines={3}
+              maxLength={500}
+              textAlignVertical="top"
+              style={{ minHeight: 72 }}
+            />
+            <Text className="-mt-2 mb-3 px-1 text-xs text-muted">
+              Clients get this in Chats right after they book a session with you. Leave empty to send the standard welcome shown above (sent once per client).
+            </Text>
 
             <View className="mb-2 mt-2 flex-row items-center justify-between rounded-[24px] border border-border bg-white px-5 py-4">
               <View className="flex-1 pr-3">

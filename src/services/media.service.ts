@@ -1,4 +1,5 @@
 import { authedRequest, authedUpload } from "./httpClient";
+import type { PickedImage } from "@/utils/imagePicker";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
 
@@ -15,26 +16,11 @@ export type Media = {
   createdAt: string;
 };
 
-function inferFileName(uri: string) {
-  const segment = uri.split("/").pop() ?? "upload.jpg";
-  return segment.includes(".") ? segment : `${segment}.jpg`;
-}
-
-function inferMimeType(fileName: string) {
-  if (fileName.endsWith(".png")) return "image/png";
-  if (fileName.endsWith(".webp")) return "image/webp";
-  if (fileName.endsWith(".heic")) return "image/heic";
-  return "image/jpeg";
-}
-
-export async function uploadFile(uri: string, type: MediaType): Promise<Media> {
-  const name = inferFileName(uri);
-  const mimeType = inferMimeType(name);
-
+export async function uploadFile(image: PickedImage, type: MediaType): Promise<Media> {
   const response = await authedUpload<ApiEnvelope<Media>>({
     path: "/uploads",
     fields: { type },
-    file: { uri, name, mimeType }
+    file: { uri: image.uri, name: image.name, mimeType: image.mimeType }
   });
   return response.data;
 }

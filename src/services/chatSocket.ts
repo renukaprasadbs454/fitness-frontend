@@ -5,7 +5,7 @@ import type { ChatMessage } from "./chat.service";
 let socket: Socket | null = null;
 
 export function connectChatSocket(accessToken: string): Socket {
-  if (socket?.connected) {
+  if (socket?.connected || socket?.active) {
     return socket;
   }
 

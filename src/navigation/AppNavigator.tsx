@@ -15,6 +15,7 @@ import { ResetPasswordScreen } from "@/screens/ResetPasswordScreen";
 import { EditProfileScreen } from "@/screens/EditProfileScreen";
 import { CoachProfileScreen } from "@/screens/CoachProfileScreen";
 import { AssignWorkoutScreen } from "@/screens/AssignWorkoutScreen";
+import { ScheduleSessionScreen } from "@/screens/ScheduleSessionScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { WorkoutsScreen } from "@/screens/WorkoutsScreen";
 import { ChatScreen } from "@/screens/ChatScreen";
@@ -34,6 +35,7 @@ import { ActivityScreen } from "@/screens/ActivityScreen";
 import { ActivityFeedScreen } from "@/screens/ActivityFeedScreen";
 import { PrivacyScreen } from "@/screens/PrivacyScreen";
 import { PaymentMethodsScreen } from "@/screens/PaymentMethodsScreen";
+import { PackagesScreen } from "@/screens/PackagesScreen";
 import { HelpCenterScreen } from "@/screens/HelpCenterScreen";
 import { CoachesScreen } from "@/screens/CoachesScreen";
 import { CoachDetailScreen } from "@/screens/CoachDetailScreen";
@@ -65,6 +67,7 @@ export function AppNavigator() {
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="CoachProfile" component={CoachProfileScreen} />
       <Stack.Screen name="AssignWorkout" component={AssignWorkoutScreen} />
+      <Stack.Screen name="ScheduleSession" component={ScheduleSessionScreen} />
       <Stack.Screen name="MainTabs">
         {() => (
           <Tabs.Navigator
@@ -119,6 +122,7 @@ export function AppNavigator() {
       <Stack.Screen name="Activity" component={ActivityScreen} />
       <Stack.Screen name="ActivityFeed" component={ActivityFeedScreen} />
       <Stack.Screen name="Privacy" component={PrivacyScreen} />
+      <Stack.Screen name="Packages" component={PackagesScreen} />
       <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
       <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
       <Stack.Screen name="Coaches" component={CoachesScreen} />
