@@ -18,63 +18,9 @@ import {
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { confirmAction, notify } from "@/utils/alerts";
+import { useAppStore } from "@/store/appStore";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "GoogleCalendarPreview">;
-
-// Placeholder agenda shown until real appointments/workouts exist, so the
-// screen doesn't look broken/empty during demos.
-function buildDummyEvents(): UpcomingCalendarItem[] {
-  const now = new Date();
-  const at = (daysFromNow: number, hour: number, minute = 0) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() + daysFromNow);
-    d.setHours(hour, minute, 0, 0);
-    return d.toISOString();
-  };
-
-  return [
-    {
-      id: "dummy-1",
-      type: "APPOINTMENT",
-      title: "1:1 Check-in with Coach Alex",
-      coach: "Alex Rivera",
-      scheduledAt: at(1, 9, 30),
-      durationMinutes: 30,
-      status: "SCHEDULED"
-    },
-    {
-      id: "dummy-2",
-      type: "WORKOUT",
-      title: "Upper Body Strength",
-      coach: null,
-      scheduledAt: at(2, 7, 0),
-      durationMinutes: 45,
-      status: "SCHEDULED"
-    },
-    {
-      id: "dummy-3",
-      type: "APPOINTMENT",
-      title: "Nutrition Follow-up",
-      coach: "Priya Nair",
-      scheduledAt: at(4, 17, 0),
-      durationMinutes: 20,
-      status: "SCHEDULED"
-    },
-    {
-      id: "dummy-4",
-      type: "WORKOUT",
-      title: "Mobility & Recovery",
-      coach: null,
-      scheduledAt: at(6, 8, 0),
-      durationMinutes: 30,
-      status: "SCHEDULED"
-    }
-  ];
-}
-
-function isDummy(item: UpcomingCalendarItem) {
-  return item.id.startsWith("dummy-");
-}
 
 function formatScheduledAt(event: UpcomingCalendarItem) {
   // All-day Google events arrive as a bare "YYYY-MM-DD"; parse as a local date so the
@@ -84,11 +30,14 @@ function formatScheduledAt(event: UpcomingCalendarItem) {
     return `${new Date(year, month - 1, day).toDateString()} · All day`;
   }
 
-  return new Date(event.scheduledAt).toLocaleString();
+  return new Date(event.scheduledAt).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
 export function GoogleCalendarPreview() {
   const [events, setEvents] = useState<UpcomingCalendarItem[]>([]);
+  const [isLoadingEvents, setIsLoadingEvents] = useState(true);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const isCoach = useAppStore((state) => state.authUser?.role === "COACH");
   const [editingItem, setEditingItem] = useState<UpcomingCalendarItem | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDuration, setEditDuration] = useState("");
@@ -101,10 +50,13 @@ export function GoogleCalendarPreview() {
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const navigation = useNavigation<Nav>();
 
+  // Only the person's real schedule is shown — an empty agenda says so instead of inventing events.
   const loadEvents = useCallback(() => {
+    setEventsError(null);
     getUpcoming()
-      .then((items) => setEvents(items.length > 0 ? items : buildDummyEvents()))
-      .catch(() => setEvents(buildDummyEvents()));
+      .then(setEvents)
+      .catch(() => setEventsError("Couldn't load your schedule. Please try again."))
+      .finally(() => setIsLoadingEvents(false));
   }, []);
 
   const loadGoogleStatus = useCallback(async () => {
@@ -173,10 +125,6 @@ export function GoogleCalendarPreview() {
       isWorkout ? "Remove this workout?" : "Cancel this appointment?",
       `This removes "${item.title}" from your upcoming schedule.`,
       async () => {
-        if (isDummy(item)) {
-          removeLocally(item.id);
-          return;
-        }
         try {
           if (isWorkout) {
             await cancelScheduledWorkout(item.id);
@@ -193,11 +141,6 @@ export function GoogleCalendarPreview() {
   };
 
   const handleMarkStatus = async (item: UpcomingCalendarItem, status: "COMPLETED" | "SKIPPED") => {
-    if (isDummy(item)) {
-      removeLocally(item.id);
-      setEditingItem(null);
-      return;
-    }
     setIsSaving(true);
     try {
       await updateScheduledWorkoutStatus(item.id, status);
@@ -224,14 +167,6 @@ export function GoogleCalendarPreview() {
     const duration = Number(editDuration);
     if (!Number.isInteger(duration) || duration <= 0 || duration > 240) {
       notify("Invalid duration", "Enter a duration between 1 and 240 minutes.");
-      return;
-    }
-
-    if (isDummy(editingItem)) {
-      setEvents((current) =>
-        current.map((entry) => (entry.id === editingItem.id ? { ...entry, title, durationMinutes: duration } : entry))
-      );
-      setEditingItem(null);
       return;
     }
 
@@ -315,9 +250,27 @@ export function GoogleCalendarPreview() {
 
       <SectionHeader title="Agenda" />
 
-      {events.length === 0 ? (
-        <View className="mb-4 rounded-[28px] border border-dashed border-border bg-white p-5 shadow-soft shadow-slate-900/5">
-          <Text className="text-sm text-slate-600">No upcoming events yet.</Text>
+      {isLoadingEvents ? (
+        <ActivityIndicator color="#2563EB" />
+      ) : eventsError ? (
+        <View className="mb-4 rounded-[28px] border border-red-100 bg-red-50 p-5">
+          <Text className="text-sm text-red-700">{eventsError}</Text>
+          <Pressable onPress={loadEvents} className="mt-3 self-start rounded-full bg-white px-4 py-2" accessibilityRole="button">
+            <Text className="text-sm font-semibold text-red-700">Try again</Text>
+          </Pressable>
+        </View>
+      ) : events.length === 0 ? (
+        <View className="mb-4 items-center rounded-[28px] border border-dashed border-border bg-white p-6 shadow-soft shadow-slate-900/5">
+          <MaterialCommunityIcons name="calendar-blank-outline" size={26} color="#2563EB" />
+          <Text className="mb-1 mt-3 text-base font-bold text-text">Nothing scheduled yet</Text>
+          <Text className="mb-4 text-center text-sm text-muted">
+            {isCoach ? "Sessions you schedule, or that clients book, will appear here." : "Book a session or schedule a workout and it will appear here."}
+          </Text>
+          <PrimaryButton
+            icon="calendar-plus"
+            title={isCoach ? "Schedule Session" : "Book Session"}
+            onPress={() => (isCoach ? navigation.navigate("ScheduleSession") : navigation.navigate("Booking"))}
+          />
         </View>
       ) : (
         events.map((e) => (

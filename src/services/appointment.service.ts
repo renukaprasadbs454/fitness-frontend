@@ -57,6 +57,8 @@ export async function getAppointments(params: { status?: AppointmentStatus; page
 
 export type ScheduleSessionsPayload = {
   userId: string;
+  /** Head coach only: the coach the session is with (defaults to the signed-in coach). */
+  coachId?: string;
   title: string;
   scheduledAt: string;
   durationMinutes?: number;

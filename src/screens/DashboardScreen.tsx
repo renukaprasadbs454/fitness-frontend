@@ -24,6 +24,20 @@ type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<RootStackParamList>
 >;
 
+const DAILY_STEP_GOAL = 10000;
+
+// Follows the device clock instead of always saying "Good Morning".
+function greeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return "Good Morning";
+  if (hour >= 12 && hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
+
+function formatSessionTime(iso: string) {
+  return new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
 function DashboardHeader({ onPressNotifications }: { onPressNotifications: () => void }) {
   return (
     <View className="mb-5 flex-row items-center justify-between">
@@ -88,7 +102,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
       <DashboardHeader onPressNotifications={() => navigation.navigate("Notifications")} />
 
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
-        <Text className="text-sm font-medium text-sky-100">Good Morning, Coach</Text>
+        <Text className="text-sm font-medium text-sky-100">{`${greeting()}, Coach`}</Text>
         <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{profileName} 👋</Text>
         <Text className="mt-3 text-sm leading-6 text-sky-100">
           Here&apos;s your schedule and client tools — keep sessions on track and your profile up to date.
@@ -127,7 +141,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
           >
             <Text className="text-base font-semibold text-text">{item.title}</Text>
             <Text className="mt-1 text-sm text-muted">
-              {item.user.fullName} • {new Date(item.scheduledAt).toLocaleString()}
+              {`${item.user.fullName} • ${formatSessionTime(item.scheduledAt)}`}
             </Text>
           </Pressable>
         ))
@@ -138,8 +152,9 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
 
 function MemberDashboard({ navigation }: { navigation: Nav }) {
   const profileName = useAppStore((state) => state.profile.name);
-  const progressPercentage = useAppStore((state) => state.progressPercentage);
   const todaySteps = useAppStore((state) => state.todaySteps);
+  // The hero ring is today's progress toward a 10,000-step day (it was a fixed 82%).
+  const progressPercentage = Math.min(100, Math.round((todaySteps / DAILY_STEP_GOAL) * 100));
   const setTodaySteps = useAppStore((state) => state.setTodaySteps);
 
   const [report, setReport] = useState<ActivityReport>();
@@ -187,7 +202,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-4">
-            <Text className="text-sm font-medium text-sky-100">Good Morning</Text>
+            <Text className="text-sm font-medium text-sky-100">{greeting()}</Text>
             <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{profileName} 👋</Text>
             <Text className="mt-3 text-sm leading-6 text-sky-100">Transform Your Fitness Journey with one focused session, one clean meal, and one better habit today.</Text>
           </View>
@@ -250,7 +265,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
           { title: "BMI", subtitle: latestBmi ? `${Number(latestBmi.bmi).toFixed(1)} ${latestBmi.category}` : "Calculate now", icon: "scale-bathroom", action: () => navigation.navigate("BMICalculator"), bg: "bg-orange-50", color: "#F97316" },
           { title: "Calories", subtitle: "Calculate targets", icon: "fire", action: () => navigation.navigate("CalorieCalculator"), bg: "bg-rose-50", color: "#EF4444" },
           { title: "Progress", subtitle: "View trends", icon: "chart-line", action: () => navigation.navigate("ProgressTracker"), bg: "bg-emerald-50", color: "#22C55E" },
-          { title: "Coach", subtitle: upcoming ? new Date(upcoming.scheduledAt).toLocaleString() : "Find a coach", icon: "account-heart", action: () => navigation.navigate("Coaches"), bg: "bg-sky-50", color: "#0EA5E9" },
+          { title: "Coach", subtitle: upcoming ? formatSessionTime(upcoming.scheduledAt) : "Find a coach", icon: "account-heart", action: () => navigation.navigate("Coaches"), bg: "bg-sky-50", color: "#0EA5E9" },
           { title: "Activity", subtitle: `${todaySteps.toLocaleString()} steps`, icon: "run", action: () => navigation.navigate("Activity"), bg: "bg-violet-50", color: "#7C3AED" },
           { title: "Learn", subtitle: "Blogs & tips", icon: "book-open-variant", action: () => navigation.navigate("Content"), bg: "bg-amber-50", color: "#D97706" }
         ].map((item) => (

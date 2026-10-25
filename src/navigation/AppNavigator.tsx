@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from "@/components/Icon";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
 import { MainTabParamList, RootStackParamList } from "@/types/navigation";
@@ -45,6 +46,30 @@ import { ContentDetailScreen } from "@/screens/ContentDetailScreen";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
+
+// Tab screens have no header, and Android 15+ draws apps under the status bar, so their
+// titles sat beneath the clock. Pad them by the status-bar inset (0 on the web).
+// Chat is left out: its gradient header is designed to sit behind the status bar.
+function withStatusBarInset(Screen: React.ComponentType<any>) {
+  function InsetScreen(props: any) {
+    const { top } = useSafeAreaInsets();
+    return (
+      <View style={{ flex: 1, paddingTop: top }} className="bg-background">
+        <Screen {...props} />
+      </View>
+    );
+  }
+  InsetScreen.displayName = `WithStatusBarInset(${Screen.displayName ?? Screen.name ?? "Screen"})`;
+  return InsetScreen;
+}
+
+const TAB_COMPONENTS: Record<keyof MainTabParamList, React.ComponentType<any>> = {
+  Home: withStatusBarInset(DashboardScreen),
+  Workouts: withStatusBarInset(WorkoutsScreen),
+  Chat: ChatScreen,
+  Appointments: withStatusBarInset(AppointmentsScreen),
+  Profile: withStatusBarInset(ProfileScreen)
+};
 
 export function AppNavigator() {
   const role = useAppStore((s) => s.authUser?.role ?? "USER");
@@ -95,17 +120,9 @@ export function AppNavigator() {
               }
             })}
           >
-            {tabsForRole.map((tab) => {
-              const componentMap: Record<string, React.ComponentType<any>> = {
-                Home: DashboardScreen,
-                Workouts: WorkoutsScreen,
-                Chat: ChatScreen,
-                Appointments: AppointmentsScreen,
-                Profile: ProfileScreen
-              };
-
-              return <Tabs.Screen key={tab} name={tab} component={componentMap[tab]} />;
-            })}
+            {tabsForRole.map((tab) => (
+              <Tabs.Screen key={tab} name={tab} component={TAB_COMPONENTS[tab]} />
+            ))}
           </Tabs.Navigator>
         )}
       </Stack.Screen>

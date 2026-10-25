@@ -20,7 +20,7 @@ type Props = {
 /**
  * Remote image with a loading state, an error fallback with tap-to-retry, and
  * an optional press handler (e.g. to open a full-screen preview). Sizing comes
- * from `style`/`className` on the wrapper; the image always fills it.
+ * from `style`/`className` on the outer element; the image always fills it.
  */
 export function RemoteImage({
   uri,
@@ -42,9 +42,10 @@ export function RemoteImage({
   }, [uri]);
 
   const failed = !uri || status === "error";
+  const frameClass = `items-center justify-center overflow-hidden ${/(^|\s)bg-/.test(className ?? "") ? "" : "bg-slate-100"} ${className ?? ""}`;
 
-  const body = (
-    <View style={style} className={`items-center justify-center overflow-hidden ${/(^|\s)bg-/.test(className ?? "") ? "" : "bg-slate-100"} ${className ?? ""}`}>
+  const content = (
+    <>
       {uri && status !== "error" ? (
         <Image
           key={`${uri}#${attempt}`}
@@ -75,15 +76,21 @@ export function RemoteImage({
           {uri && !compact ? <Text className="mt-1 text-xs text-slate-500">Couldn't load · Tap to retry</Text> : null}
         </Pressable>
       ) : null}
-    </View>
+    </>
   );
 
+  // The pressable itself is the sized frame. Wrapping a sized View in an unsized Pressable
+  // made percentage sizes resolve to 0 on Android, so tappable photos rendered blank.
   if (onPress && !failed) {
     return (
-      <Pressable onPress={onPress} accessibilityRole="imagebutton" accessibilityLabel={accessibilityLabel}>
-        {body}
+      <Pressable onPress={onPress} accessibilityRole="imagebutton" accessibilityLabel={accessibilityLabel} style={style} className={frameClass}>
+        {content}
       </Pressable>
     );
   }
-  return body;
+  return (
+    <View style={style} className={frameClass}>
+      {content}
+    </View>
+  );
 }

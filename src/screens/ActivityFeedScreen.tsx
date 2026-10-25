@@ -89,7 +89,7 @@ export function ActivityFeedScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="text-sm leading-6 text-slate-700">{item.description}</Text>
-                  <Text className="mt-1 text-xs text-slate-400">{new Date(item.createdAt).toLocaleString()}</Text>
+                  <Text className="mt-1 text-xs text-slate-400">{new Date(item.createdAt).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</Text>
                 </View>
               </View>
             );

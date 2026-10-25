@@ -7,6 +7,7 @@ import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
 import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { AvailabilityManager } from "@/components/AvailabilityManager";
 import { getMyCoachProfile, updateMyCoachProfile } from "@/services/coach.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { RootStackParamList } from "@/types/navigation";
@@ -17,6 +18,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList, "CoachProfile">;
 export function CoachProfileScreen() {
   const navigation = useNavigation<Nav>();
   const [isLoading, setIsLoading] = useState(true);
+  const [coachId, setCoachId] = useState<string>();
   const [bio, setBio] = useState("");
   const [experienceYears, setExperienceYears] = useState("");
   const [isAcceptingClients, setIsAcceptingClients] = useState(true);
@@ -33,6 +35,7 @@ export function CoachProfileScreen() {
       getMyCoachProfile()
         .then((coach) => {
           if (!isCurrent) return;
+          setCoachId(coach.id);
           setBio(coach.bio ?? "");
           setExperienceYears(coach.experienceYears != null ? String(coach.experienceYears) : "");
           setIsAcceptingClients(coach.isAcceptingClients);
@@ -174,6 +177,8 @@ export function CoachProfileScreen() {
             </View>
           </View>
         )}
+
+        {coachId ? <AvailabilityManager coachId={coachId} /> : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -12,8 +12,10 @@ import { RootStackParamList } from "@/types/navigation";
 import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { getMyCoachProfile, type Coach } from "@/services/coach.service";
+import { getAppointments } from "@/services/appointment.service";
+import { getActivityReport } from "@/services/activity.service";
+import appConfig from "../../app.json";
 
-const achievements = ["30-day consistency streak", "4kg weight loss", "12 completed coach sessions"];
 const userSettings = ["Membership Plans", "Notifications", "Privacy", "Payment Methods", "Help Center"];
 const coachSettings = ["Notifications", "Privacy", "Payout Details", "Help Center"];
 
@@ -38,6 +40,8 @@ export function ProfileScreen() {
   const assignedCoach = useAppStore((state) => state.authUser?.assignedCoach as { id: string; user?: { fullName?: string } } | null | undefined);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [coachProfile, setCoachProfile] = useState<Coach>();
+  // Real numbers only: completed coaching sessions and days with logged activity this month.
+  const [stats, setStats] = useState<{ sessions: number | null; activeDays: number | null }>({ sessions: null, activeDays: null });
 
   useFocusEffect(
     useCallback(() => {
@@ -45,11 +49,22 @@ export function ProfileScreen() {
 
       if (isCoach) {
         getMyCoachProfile().then(setCoachProfile).catch(() => undefined);
+      } else {
+        getAppointments({ status: "COMPLETED", limit: 1 })
+          .then(({ items, meta }) => setStats((current) => ({ ...current, sessions: meta?.total ?? items.length })))
+          .catch(() => undefined);
+        getActivityReport({ range: "monthly" })
+          .then((report) => setStats((current) => ({ ...current, activeDays: report.daysLogged })))
+          .catch(() => undefined);
       }
     }, [refreshProfile, isCoach])
   );
 
   const settings = isCoach ? coachSettings : userSettings;
+  const achievements = [
+    stats.sessions ? `${stats.sessions} coaching session${stats.sessions === 1 ? "" : "s"} completed` : null,
+    stats.activeDays ? `${stats.activeDays} active day${stats.activeDays === 1 ? "" : "s"} this month` : null
+  ].filter((item): item is string => Boolean(item));
 
   return (
     <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
@@ -101,20 +116,26 @@ export function ProfileScreen() {
           <View className="mb-3 flex-row">
             <View className="mr-3 flex-1 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
               <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Sessions</Text>
-              <Text className="mt-2 text-2xl font-bold text-text">128</Text>
+              <Text className="mt-2 text-2xl font-bold text-text">{stats.sessions ?? "—"}</Text>
             </View>
             <View className="flex-1 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
-              <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Badges</Text>
-              <Text className="mt-2 text-2xl font-bold text-text">12</Text>
+              <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Active days</Text>
+              <Text className="mt-2 text-2xl font-bold text-text">{stats.activeDays ?? "—"}</Text>
             </View>
           </View>
 
           <SectionHeader title="Achievements" />
-          {achievements.map((item) => (
-            <View key={item} className="mb-3 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
-              <Text className="text-sm font-medium text-slate-700">{item}</Text>
+          {achievements.length ? (
+            achievements.map((item) => (
+              <View key={item} className="mb-3 rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5">
+                <Text className="text-sm font-medium text-slate-700">{item}</Text>
+              </View>
+            ))
+          ) : (
+            <View className="mb-3 rounded-[26px] border border-dashed border-border bg-white p-4">
+              <Text className="text-sm text-slate-500">Complete a coaching session or log some activity to earn your first achievement.</Text>
             </View>
-          ))}
+          )}
         </>
       )}
 
@@ -163,6 +184,8 @@ export function ProfileScreen() {
           }
         }}
       />
+      {/* Lets anyone check at a glance which build is installed on a phone. */}
+      <Text className="mt-4 text-center text-xs text-slate-400">{`FitNerve v${appConfig.expo.version}`}</Text>
     </ScrollView>
   );
 }

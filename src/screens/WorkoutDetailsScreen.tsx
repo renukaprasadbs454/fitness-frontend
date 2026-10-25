@@ -56,8 +56,10 @@ export function WorkoutDetailsScreen() {
   const [isDone, setIsDone] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
+  // Local calendar date (toISOString is UTC, which gave "today" between midnight and 5:30 AM in India).
   const tomorrow = new Date(Date.now() + 86400000);
-  const [scheduleDate, setScheduleDate] = useState(tomorrow.toISOString().slice(0, 10));
+  const tomorrowLocal = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+  const [scheduleDate, setScheduleDate] = useState(tomorrowLocal);
   const [scheduleTime, setScheduleTime] = useState("07:00");
   const [scheduleError, setScheduleError] = useState<string>();
   const [scheduleSuccess, setScheduleSuccess] = useState<string>();
@@ -344,7 +346,7 @@ export function WorkoutDetailsScreen() {
             const dayButtons = Array.from({ length: days }, (_, i) => i);
 
             return (
-              <View className="mb-4 flex-row space-x-3">
+              <View className="mb-4 flex-row flex-wrap gap-3">
                 {dayButtons.map((d) => (
                   <Pressable key={d} onPress={() => setSelectedDay(d)} className={`rounded-full px-3 py-2 ${selectedDay === d ? "bg-primary" : "bg-slate-100"}`}>
                     <Text className={`${selectedDay === d ? "text-white" : "text-slate-700"} font-semibold`}>Day {String(d + 1).padStart(2, "0")}</Text>

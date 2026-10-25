@@ -17,6 +17,7 @@ import {
   type ScheduleSessionsResult
 } from "@/services/appointment.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import { getCoaches, getMyCoachProfile, type Coach } from "@/services/coach.service";
 import { searchUsersToAssign } from "@/services/workoutAssignment.service";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
@@ -59,6 +60,11 @@ export function ScheduleSessionScreen() {
   const [canSearchEveryone, setCanSearchEveryone] = useState(false);
   const [selected, setSelected] = useState<ClientOption | null>(null);
 
+  // Head coach only: whose calendar the session goes on ("" = their own).
+  const [myCoachId, setMyCoachId] = useState<string>();
+  const [coaches, setCoaches] = useState<Coach[]>([]);
+  const [coachId, setCoachId] = useState<string>();
+
   // Session details
   const [title, setTitle] = useState(DEFAULT_TITLE);
   const [date, setDate] = useState<Date | undefined>(tomorrow);
@@ -81,6 +87,15 @@ export function ScheduleSessionScreen() {
         .then(({ clients: list, canScheduleAnyone }) => {
           if (cancelled) return;
           setCanSearchEveryone(canScheduleAnyone);
+          if (canScheduleAnyone) {
+            Promise.all([getMyCoachProfile(), getCoaches({ limit: 100 })])
+              .then(([me, list]) => {
+                if (cancelled) return;
+                setMyCoachId(me.id);
+                setCoaches(list.items);
+              })
+              .catch(() => undefined);
+          }
           setClients(
             list.map((client) => ({
               id: client.id,
@@ -196,6 +211,7 @@ export function ScheduleSessionScreen() {
     try {
       const data = await scheduleSessions({
         userId: selected.id,
+        coachId: coachId && coachId !== myCoachId ? coachId : undefined,
         title: trimmedTitle,
         scheduledAt: firstStart.toISOString(),
         durationMinutes: duration,
@@ -290,6 +306,23 @@ export function ScheduleSessionScreen() {
         <Text className="mb-6 text-sm leading-6 text-muted">
           Put a session on a client&apos;s calendar. It is confirmed straight away and shows up in their app with its own join link.
         </Text>
+
+        {canSearchEveryone && coaches.length > 0 ? (
+          <View className="mb-5 rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
+            <Text className="mb-1 text-[22px] font-bold tracking-tight text-slate-950">Coach</Text>
+            <Text className="mb-3 text-sm leading-5 text-muted">As head coach you can book the session on any coach&apos;s calendar.</Text>
+            <View className="flex-row flex-wrap">
+              {coaches.map((coach) => (
+                <GoalChip
+                  key={coach.id}
+                  label={coach.id === myCoachId ? `Me (${coach.user.fullName})` : coach.user.fullName}
+                  selected={(coachId ?? myCoachId) === coach.id}
+                  onPress={() => setCoachId(coach.id)}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <View className="rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
           <Text className="mb-3 text-[22px] font-bold tracking-tight text-slate-950">Client</Text>

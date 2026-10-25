@@ -38,15 +38,15 @@ export function ProfileCard({ name, username, goal, weight, height, profileImage
       </View>
       <Text className="text-2xl font-bold text-white">{name}</Text>
       {username ? <Text className="text-sm text-sky-200">{`@${username}`}</Text> : null}
-      <Text className="mt-1 text-sm text-sky-100">{goal}</Text>
+      <Text className="mt-1 text-sm text-sky-100">{goal || "Set your fitness goals"}</Text>
       <View className="mt-5 flex-row">
         <View className="mr-3 flex-1 rounded-[22px] bg-white/15 p-3">
           <Text className="text-xs uppercase tracking-wide text-sky-100">Weight</Text>
-          <Text className="mt-1 text-lg font-semibold text-white">{weight}</Text>
+          <Text className="mt-1 text-lg font-semibold text-white">{weight || "—"}</Text>
         </View>
         <View className="flex-1 rounded-[22px] bg-white/15 p-3">
           <Text className="text-xs uppercase tracking-wide text-sky-100">Height</Text>
-          <Text className="mt-1 text-lg font-semibold text-white">{height}</Text>
+          <Text className="mt-1 text-lg font-semibold text-white">{height || "—"}</Text>
         </View>
       </View>
     </LinearGradient>

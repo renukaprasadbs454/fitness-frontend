@@ -67,7 +67,13 @@ export function EditProfileScreen() {
   };
 
   const handlePickProfileImage = async () => {
-    const image = await pickImage({ aspect: [1, 1] });
+    let image: PickedImage | null;
+    try {
+      image = await pickImage();
+    } catch (error) {
+      setFormError(getAuthErrorMessage(error, "Couldn't open your photos. Please try again."));
+      return;
+    }
 
     if (!image) {
       return;
@@ -193,6 +199,9 @@ export function EditProfileScreen() {
         <View className="rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
           <View className="mb-6 items-center">
             <ProfileImagePicker uri={profileImageUri} onPress={handlePickProfileImage} onRemove={handleRemoveProfileImage} />
+            {pickedImage && profileImageUri === pickedImage.uri ? (
+              <Text className="mt-3 text-center text-xs text-muted">New photo selected. Tap Save Changes to upload it.</Text>
+            ) : null}
           </View>
           <InputField
             label="Name"

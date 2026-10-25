@@ -60,6 +60,34 @@ export async function getCoachAvailability(coachId: string): Promise<CoachAvaila
   return response.data;
 }
 
+export type AvailabilitySlotInput = { dayOfWeek: DayOfWeek; startTime: string; endTime: string; isActive?: boolean };
+
+export async function addAvailabilitySlot(coachId: string, slot: AvailabilitySlotInput): Promise<CoachAvailabilitySlot> {
+  const response = await authedRequest<ApiEnvelope<CoachAvailabilitySlot>>({
+    path: `/coaches/${coachId}/availability`,
+    method: "POST",
+    body: slot
+  });
+  return response.data;
+}
+
+export async function updateAvailabilitySlot(
+  coachId: string,
+  slotId: string,
+  changes: Partial<AvailabilitySlotInput>
+): Promise<CoachAvailabilitySlot> {
+  const response = await authedRequest<ApiEnvelope<CoachAvailabilitySlot>>({
+    path: `/coaches/${coachId}/availability/${slotId}`,
+    method: "PUT",
+    body: changes
+  });
+  return response.data;
+}
+
+export async function deleteAvailabilitySlot(coachId: string, slotId: string): Promise<void> {
+  await authedRequest<ApiEnvelope<null>>({ path: `/coaches/${coachId}/availability/${slotId}`, method: "DELETE" });
+}
+
 export async function getMyCoachProfile(): Promise<Coach> {
   const response = await authedRequest<ApiEnvelope<Coach>>({ path: "/coaches/me" });
   return response.data;

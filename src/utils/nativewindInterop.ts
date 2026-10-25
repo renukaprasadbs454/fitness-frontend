@@ -1,6 +1,7 @@
 import { cssInterop, remapProps } from "nativewind";
 import { Image } from "expo-image";
-import { SectionList } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Animated, SectionList } from "react-native";
 
 // NativeWind v4 only teaches `className` to React Native's own components
 // (View, Text, react-native's Image, ...) plus SafeAreaView — see
@@ -25,3 +26,10 @@ remapProps(SectionList, {
   className: "style",
   contentContainerClassName: "contentContainerStyle"
 });
+
+// Same story for expo-linear-gradient and React Native's Animated.View: on the web the
+// class name reaches the DOM so they looked right, but in the APK the Home hero card,
+// splash screen, chat header, auth backgrounds and onboarding dots lost their layout,
+// padding and rounded corners.
+cssInterop(LinearGradient, { className: "style" });
+cssInterop(Animated.View, { className: "style" });
