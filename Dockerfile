@@ -13,7 +13,7 @@ RUN npm install
 COPY . .
 
 # Pass API base URL for Expo build
-ARG EXPO_PUBLIC_API_BASE_URL=http://localhost:5050/api/v1
+ARG EXPO_PUBLIC_API_BASE_URL=https://api-fitnerve.kwiko.org/api/v1
 ENV EXPO_PUBLIC_API_BASE_URL=${EXPO_PUBLIC_API_BASE_URL}
 
 # Export web application

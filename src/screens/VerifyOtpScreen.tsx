@@ -78,7 +78,7 @@ export function VerifyOtpScreen({ navigation, route }: Props) {
     >
       <InputField
         label="Verification Code"
-        placeholder="123456"
+            placeholder="Enter the code from your email"
         value={code}
         onChangeText={(text) => {
           setCode(text.replace(/\D/g, "").slice(0, 6));
