@@ -61,7 +61,8 @@ export function CoachDetailScreen() {
   const [wantsNewCoach, setWantsNewCoach] = useState(true);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const isCoach = useAppStore((state) => state.authUser?.role === "COACH");
-  const isMyCoach = useAppStore((state) => state.authUser?.assignedCoachId === coachId);
+  const assignedCoachId = useAppStore((state) => state.authUser?.assignedCoachId as string | undefined);
+  const isMyCoach = assignedCoachId === coachId;
   // Chat opens only for a coach you have booked (or completed) a session with, or who is assigned to you.
   const [hasSession, setHasSession] = useState(false);
   const canChat = isMyCoach || hasSession;
@@ -191,12 +192,12 @@ export function CoachDetailScreen() {
           <Text className="mb-4 text-sm text-muted">No availability listed yet.</Text>
         )}
 
-        {isCoach ? null : (
+        {isCoach || (assignedCoachId && assignedCoachId !== coach.id) ? null : (
           <View className="mt-4">
             <PrimaryButton title="Book Appointment" onPress={() => navigation.navigate("Booking", { coachId: coach.id })} />
           </View>
         )}
-        {isCoach ? null : canChat ? (
+        {isCoach || (assignedCoachId && assignedCoachId !== coach.id) ? null : canChat ? (
           <View className="mt-3">
             <PrimaryButton
               title="Message"
@@ -213,7 +214,7 @@ export function CoachDetailScreen() {
           </View>
         )}
 
-        {isCoach || !canChat ? null : (
+        {isCoach || (assignedCoachId && assignedCoachId !== coach.id) || !canChat ? null : (
           <View className="mt-6 rounded-[24px] border border-border bg-white p-4">
             {latestReport ? (
               <View className="mb-3">
