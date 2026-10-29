@@ -115,10 +115,6 @@ export async function updateSupportTicket(
   return response.data;
 }
 
-export async function deleteSupportTicket(id: string): Promise<void> {
-  await authedRequest<ApiEnvelope<null>>({ path: `/support/tickets/${id}`, method: "DELETE" });
-}
-
 export async function getMySupportTickets(): Promise<SupportTicket[]> {
   const response = await authedRequest<ApiEnvelope<SupportTicket[]>>({ path: "/support/tickets/mine" });
   return response.data;

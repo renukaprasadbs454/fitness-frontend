@@ -10,7 +10,6 @@ import { SectionHeader } from "@/components/SectionHeader";
 import {
   SUPPORT_CATEGORIES,
   createSupportTicket,
-  deleteSupportTicket,
   getMySupportTickets,
   updateSupportTicket,
   type SupportCategory,
@@ -19,7 +18,7 @@ import {
 } from "@/services/engagement.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
-import { confirmAction, notify } from "@/utils/alerts";
+import { notify } from "@/utils/alerts";
 
 const SUPPORT_EMAIL = "support@fitnerve.app";
 
@@ -93,12 +92,10 @@ function FaqItem({ question, answer, icon, color }: Faq) {
 
 function TicketItem({
   ticket,
-  onEdit,
-  onDelete
+  onEdit
 }: {
   ticket: SupportTicket;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
   const style = STATUS_STYLE[ticket.status];
   // Support can no longer be edited once it has replied or started working on it.
@@ -119,29 +116,21 @@ function TicketItem({
           <Text className="mt-1 text-sm leading-6 text-slate-700">{ticket.adminReply}</Text>
         </View>
       ) : null}
-      <View className="mt-3 flex-row border-t border-slate-100 pt-3">
-        {canEdit ? (
+      {canEdit ? (
+        <View className="mt-3 border-t border-slate-100 pt-3">
           <Pressable
             onPress={onEdit}
             accessibilityRole="button"
             accessibilityLabel={`Edit request ${ticket.subject}`}
-            className="mr-3 flex-1 flex-row items-center justify-center rounded-2xl bg-blue-50 py-2.5"
+            className="flex-row items-center justify-center rounded-2xl bg-blue-50 py-2.5"
           >
             <MaterialCommunityIcons name="pencil-outline" size={15} color="#1D4ED8" />
-            <Text className="ml-1.5 text-sm font-semibold text-primary">Edit</Text>
+            <Text className="ml-1.5 text-sm font-semibold text-primary">Edit Request</Text>
           </Pressable>
-        ) : null}
-        <Pressable
-          onPress={onDelete}
-          accessibilityRole="button"
-          accessibilityLabel={`Delete request ${ticket.subject}`}
-          className="flex-1 flex-row items-center justify-center rounded-2xl bg-red-50 py-2.5"
-        >
-          <MaterialCommunityIcons name="trash-can-outline" size={15} color="#DC2626" />
-          <Text className="ml-1.5 text-sm font-semibold text-red-600">Delete</Text>
-        </Pressable>
-      </View>
-      {!canEdit ? <Text className="mt-2 text-center text-[11px] text-slate-400">Editing is closed once support has replied.</Text> : null}
+        </View>
+      ) : (
+        <Text className="mt-2 text-center text-[11px] text-slate-400">Editing is closed once support has replied.</Text>
+      )}
     </View>
   );
 }
@@ -185,22 +174,6 @@ export function HelpCenterScreen() {
     setFormError(undefined);
   };
 
-  const removeTicket = (ticket: SupportTicket) => {
-    confirmAction(
-      "Delete this request?",
-      `"${ticket.subject}" will be removed for good.`,
-      async () => {
-        try {
-          await deleteSupportTicket(ticket.id);
-          if (editingId === ticket.id) resetForm();
-          loadTickets();
-        } catch (error) {
-          notify("Couldn't delete", getAuthErrorMessage(error, "Please try again."));
-        }
-      },
-      "Delete"
-    );
-  };
 
   const submit = async () => {
     if (subject.trim().length < 3) {
@@ -281,7 +254,7 @@ export function HelpCenterScreen() {
           <Text className="mb-4 text-sm text-muted">You haven't contacted support yet.</Text>
         ) : null}
         {tickets.map((ticket) => (
-          <TicketItem key={ticket.id} ticket={ticket} onEdit={() => startEdit(ticket)} onDelete={() => removeTicket(ticket)} />
+          <TicketItem key={ticket.id} ticket={ticket} onEdit={() => startEdit(ticket)} />
         ))}
 
         <SectionHeader title="Frequently Asked Questions" />
