@@ -1,0 +1,10 @@
+node_modules
+.expo
+.expo-shared
+android
+ios
+.git
+.env.local
+npm-debug.log
+dist
+

@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Text, View } from "react-native";
-import { Image } from "expo-image";
 import MaterialCommunityIcons from "@/components/Icon";
+import { RemoteImage } from "@/components/RemoteImage";
+import { ImagePreviewModal } from "@/components/ImagePreviewModal";
 import type { ChatMessageStatus } from "@/services/chat.service";
 
 type Props = {
@@ -29,7 +31,7 @@ function Avatar({ avatarUrl, initial }: { avatarUrl?: string; initial: string })
   return (
     <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-slate-200">
       {avatarUrl ? (
-        <Image source={{ uri: avatarUrl }} className="h-full w-full" contentFit="cover" />
+        <RemoteImage uri={avatarUrl} compact fallbackIcon="account" className="h-full w-full" />
       ) : (
         <Text className="text-xs font-bold text-slate-500">{initial}</Text>
       )}
@@ -49,6 +51,7 @@ export function ChatBubble({
   isLastInGroup = true
 }: Props) {
   const isUser = sender === "user";
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   return (
     <View className={`flex-row ${isUser ? "justify-end" : "justify-start"} ${isLastInGroup ? "mb-3" : "mb-1"}`}>
@@ -65,7 +68,15 @@ export function ChatBubble({
           }}
         >
           {imageUrl ? (
-            <Image source={{ uri: imageUrl }} className="mb-2 h-52 w-64 rounded-[18px]" contentFit="cover" transition={150} />
+            <>
+              <RemoteImage
+                uri={imageUrl}
+                onPress={() => setPreviewOpen(true)}
+                accessibilityLabel="Photo, tap to enlarge"
+                className={`h-52 w-64 rounded-[18px] ${text ? "mb-2" : ""}`}
+              />
+              <ImagePreviewModal uri={imageUrl} visible={previewOpen} onClose={() => setPreviewOpen(false)} />
+            </>
           ) : null}
           {text ? <Text className={`text-base leading-6 ${isUser ? "text-white" : "text-slate-800"}`}>{text}</Text> : null}
         </View>

@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { Image } from "expo-image";
+import { RemoteImage } from "@/components/RemoteImage";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialCommunityIcons from "@/components/Icon";
 
@@ -19,6 +19,8 @@ export function ProfileCard({ name, username, goal, weight, height, profileImage
       {onEdit ? (
         <Pressable
           onPress={onEdit}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
           style={({ pressed }) => ({
             transform: [{ scale: pressed ? 0.96 : 1 }]
           })}
@@ -29,22 +31,22 @@ export function ProfileCard({ name, username, goal, weight, height, profileImage
       ) : null}
       <View className="mb-4 h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white/15">
         {profileImageUri ? (
-          <Image source={{ uri: profileImageUri }} className="h-full w-full" contentFit="cover" transition={150} />
+          <RemoteImage uri={profileImageUri} compact fallbackIcon="account" fallbackColor="#FFFFFF" className="h-full w-full bg-transparent" />
         ) : (
           <MaterialCommunityIcons name="account" size={28} color="#FFFFFF" />
         )}
       </View>
       <Text className="text-2xl font-bold text-white">{name}</Text>
       {username ? <Text className="text-sm text-sky-200">{`@${username}`}</Text> : null}
-      <Text className="mt-1 text-sm text-sky-100">{goal}</Text>
+      <Text className="mt-1 text-sm text-sky-100">{goal || "Set your fitness goals"}</Text>
       <View className="mt-5 flex-row">
         <View className="mr-3 flex-1 rounded-[22px] bg-white/15 p-3">
           <Text className="text-xs uppercase tracking-wide text-sky-100">Weight</Text>
-          <Text className="mt-1 text-lg font-semibold text-white">{weight}</Text>
+          <Text className="mt-1 text-lg font-semibold text-white">{weight || "—"}</Text>
         </View>
         <View className="flex-1 rounded-[22px] bg-white/15 p-3">
           <Text className="text-xs uppercase tracking-wide text-sky-100">Height</Text>
-          <Text className="mt-1 text-lg font-semibold text-white">{height}</Text>
+          <Text className="mt-1 text-lg font-semibold text-white">{height || "—"}</Text>
         </View>
       </View>
     </LinearGradient>

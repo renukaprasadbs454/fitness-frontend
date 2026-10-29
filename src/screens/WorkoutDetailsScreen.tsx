@@ -13,6 +13,8 @@ import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { InputField } from "@/components/InputField";
 import { getWorkoutImage } from "@/utils/workoutImages";
+import { resolveMediaUrl } from "@/services/apiClient";
+import { RemoteImage } from "@/components/RemoteImage";
 import { getExerciseIcon } from "@/utils/exerciseIcons";
 
 const MEAL_TILES = [
@@ -30,7 +32,7 @@ function formatElapsed(seconds: number) {
 
 function getWorkoutVideoUrl(workout: WorkoutPlan): string {
   if (workout.videoUrl && workout.videoUrl.trim() !== "") {
-    return workout.videoUrl;
+    return resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl;
   }
   const query = (workout.title || workout.category || "workout").toLowerCase().trim();
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
@@ -54,8 +56,10 @@ export function WorkoutDetailsScreen() {
   const [isDone, setIsDone] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
+  // Local calendar date (toISOString is UTC, which gave "today" between midnight and 5:30 AM in India).
   const tomorrow = new Date(Date.now() + 86400000);
-  const [scheduleDate, setScheduleDate] = useState(tomorrow.toISOString().slice(0, 10));
+  const tomorrowLocal = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+  const [scheduleDate, setScheduleDate] = useState(tomorrowLocal);
   const [scheduleTime, setScheduleTime] = useState("07:00");
   const [scheduleError, setScheduleError] = useState<string>();
   const [scheduleSuccess, setScheduleSuccess] = useState<string>();
@@ -183,10 +187,11 @@ export function WorkoutDetailsScreen() {
         {(() => {
           const localImageConfig = getWorkoutImage(workout.category || workout.title);
 
-          if (workout.imageUrl && (workout.imageUrl.startsWith("http") || workout.imageUrl.startsWith("file"))) {
+          const heroUrl = resolveMediaUrl(workout.imageUrl);
+          if (heroUrl && (heroUrl.startsWith("http") || heroUrl.startsWith("file"))) {
             return (
               <View className="mx-5 mb-6 overflow-hidden rounded-[34px] shadow-card shadow-slate-900/10 h-64">
-                <Image source={{ uri: workout.imageUrl }} className="h-full w-full" resizeMode="cover" />
+                <RemoteImage uri={heroUrl} className="h-full w-full" />
                 <LinearGradient colors={["transparent", "rgba(0,0,0,0.55)"]} className="absolute inset-0 justify-end p-6">
                   <View className="self-start rounded-full bg-white/20 px-4 py-2 border border-white/30">
                     <Text className="text-sm font-semibold text-white">{workout.difficulty}</Text>
@@ -250,7 +255,7 @@ export function WorkoutDetailsScreen() {
 
           {/* ── VIDEO PLAYER / YOUTUBE CARD ────────────────── */}
           {workout.videoUrl ? (
-            <WorkoutVideoPlayer videoUrl={workout.videoUrl} accent={workout.accent} />
+            <WorkoutVideoPlayer videoUrl={resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl} accent={workout.accent} />
           ) : (
             <Pressable
               onPress={handleOpenVideo}
@@ -341,7 +346,7 @@ export function WorkoutDetailsScreen() {
             const dayButtons = Array.from({ length: days }, (_, i) => i);
 
             return (
-              <View className="mb-4 flex-row space-x-3">
+              <View className="mb-4 flex-row flex-wrap gap-3">
                 {dayButtons.map((d) => (
                   <Pressable key={d} onPress={() => setSelectedDay(d)} className={`rounded-full px-3 py-2 ${selectedDay === d ? "bg-primary" : "bg-slate-100"}`}>
                     <Text className={`${selectedDay === d ? "text-white" : "text-slate-700"} font-semibold`}>Day {String(d + 1).padStart(2, "0")}</Text>

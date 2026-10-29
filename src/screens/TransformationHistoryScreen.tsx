@@ -122,8 +122,14 @@ export function TransformationHistoryScreen() {
                       <Image
                         key={photo.id}
                         source={{ uri: photo.url }}
-                        className="h-14 w-14 rounded-2xl border-2 border-white"
-                        style={{ marginLeft: index === 0 ? 0 : -16 }}
+                        style={{
+                          width: 56,
+                          height: 56,
+                          borderRadius: 16,
+                          borderWidth: 2,
+                          borderColor: "#FFFFFF",
+                          marginLeft: index === 0 ? 0 : -16
+                        }}
                         contentFit="cover"
                       />
                     ))}

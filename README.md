@@ -1,6 +1,6 @@
 # Fit Nerve
 
-Fit Nerve is an Expo-powered React Native experience that uses `nativewind`, `zustand`, and the Expo navigation stack to deliver a cross-platform fitness companion for users and coaches. It talks to the [FitNerve backend](../fitness-backend-final-phase%203) over REST and Socket.IO.
+Fit Nerve is an Expo-powered React Native experience that uses `nativewind`, `zustand`, and the Expo navigation stack to deliver a cross-platform fitness companion for users and coaches. It talks to the [FitNerve backend](../BACKEND) over REST and Socket.IO.
 
 ## Getting started
 
@@ -32,6 +32,16 @@ Cloud builds (EAS) and web deploys (Vercel) do **not** read your local `.env`. S
 - EAS: `npx eas env:create --environment preview --name EXPO_PUBLIC_API_BASE_URL --value "<url>" --visibility plaintext`
 - Vercel: Project Settings → Environment Variables (`EXPO_PUBLIC_API_BASE_URL` is the one that matters).
 
+## Web and APK parity
+
+The web build and the Android APK come from this one codebase, so every screen must work on both. Wide screens (web, tablets) lay session cards out in columns; phones use one column. Date/time pickers are plain chips with no native picker dependency, so they behave the same everywhere. Backend changes are not in the APK: rebuild it after pulling app changes.
+
+## Sessions and meeting links
+
+- **Clients** see each upcoming session with a **Join meeting** button once a link exists, and can reschedule inside the coach's open hours.
+- **Coaches** (Appointments tab) add, paste or generate a link per session, confirm requests, mark sessions completed, reschedule, and use **Schedule Session** (Home quick action or Appointments) to book a single or weekly series for a client.
+- Code: `src/screens/AppointmentsScreen.tsx`, `ScheduleSessionScreen.tsx`, `src/components/AppointmentCard.tsx`, `SessionDateTimePicker.tsx`, `src/services/appointment.service.ts`.
+
 ## Google Calendar
 
 The Connect button on the Appointments screen runs Google's authorization in the browser (code + PKCE) and sends the result to the backend, which stores the tokens. No Google token reaches the app.
@@ -45,7 +55,7 @@ Steps sync from Android Health Connect; the browser and iOS cannot read it. The 
 
 ## Builds and deployment
 
-- **Android APK:** `npx eas build --platform android --profile preview`. The `eas-build` GitHub Action in the monorepo does this on pushes touching `frontend/`, using an `EXPO_TOKEN` repository secret.
+- **Android APK:** `npx eas build --platform android --profile preview`. The `eas-build` GitHub Action in the monorepo does this on pushes touching `FRONTEND/`, using an `EXPO_TOKEN` repository secret.
 - **Expo account:** the project is linked to an EAS project via `extra.eas.projectId` and `owner` in `app.json`. Switching accounts means re-running `npx eas init` and re-creating the EAS env vars.
 - **Web:** `vercel.json` runs `npx expo export -p web` and serves `dist`. Do not delete it, since Vercel depends on it.
 
@@ -59,7 +69,7 @@ Steps sync from Android Health Connect; the browser and iOS cannot read it. The 
 - `src/store/` — Zustand global state (`appStore.ts` holds auth session, derived profile, onboarding state).
 - `src/theme/`, `src/constants/` — design tokens, gradients, and shared constant lists.
 - `src/types/` — shared TypeScript types (e.g. navigation param lists).
-- `src/utils/` — cross-cutting helpers (alerts, responsive layout, image picking).
+- `src/utils/` — cross-cutting helpers (alerts, responsive layout, image picking). `nativewindInterop.ts` registers components NativeWind doesn't style by default (`expo-image`, `SectionList`); register any new unstyled list/image component there or its `className` is silently ignored on devices.
 - `src/mocks/` — local fixture data used before an endpoint is wired to the real backend.
 - `src/components/Icon.tsx` — icon component used app-wide; maps MDI-style names (`"chevron-left"`, `"dumbbell"`, ...) to `lucide-react-native` SVG icons. Add new names to its `ICON_MAP` rather than importing `@expo/vector-icons` directly — the map keeps every call site type-checked against the names it actually supports.
 - `assets/`, `images/` — app logo, splash artwork, and workout category images bundled into the app.

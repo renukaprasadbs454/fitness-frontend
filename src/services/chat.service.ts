@@ -1,4 +1,5 @@
 import { authedRequest, authedUpload } from "./httpClient";
+import type { PickedImage } from "@/utils/imagePicker";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
 type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
@@ -60,12 +61,11 @@ export async function sendTextMessage(roomId: string, body: string): Promise<Cha
   return response.data;
 }
 
-export async function sendImageMessage(roomId: string, uri: string): Promise<ChatMessage> {
-  const name = uri.split("/").pop() ?? "photo.jpg";
+export async function sendImageMessage(roomId: string, image: PickedImage): Promise<ChatMessage> {
   const response = await authedUpload<ApiEnvelope<ChatMessage>>({
     path: `/chat/rooms/${roomId}/messages`,
     fields: { type: "IMAGE" },
-    file: { uri, name, mimeType: "image/jpeg" }
+    file: { uri: image.uri, name: image.name, mimeType: image.mimeType }
   });
   return response.data;
 }

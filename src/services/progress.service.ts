@@ -1,4 +1,6 @@
+import { resolveMediaUrl } from "./apiClient";
 import { authedRequest, authedUpload } from "./httpClient";
+import type { PickedImage } from "@/utils/imagePicker";
 import type { Media } from "./media.service";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
@@ -49,11 +51,10 @@ export async function logMeasurements(payload: {
   return response.data;
 }
 
-export async function uploadProgressPhoto(uri: string, angle: PhotoAngle, sessionId: string): Promise<Media> {
-  const name = uri.split("/").pop() ?? "progress.jpg";
+export async function uploadProgressPhoto(image: PickedImage, angle: PhotoAngle, sessionId: string): Promise<Media> {
   const response = await authedUpload<ApiEnvelope<Media>>({
     path: "/progress/photo",
-    file: { uri, name, mimeType: "image/jpeg" },
+    file: { uri: image.uri, name: image.name, mimeType: image.mimeType },
     fields: { angle, sessionId }
   });
   return response.data;
@@ -63,7 +64,13 @@ export async function getProgressPhotoSessions(): Promise<ProgressPhotoSession[]
   const response = await authedRequest<ApiEnvelope<ProgressPhotoSession[]>>({
     path: "/progress/photo-sessions"
   });
-  return response.data;
+  // Local-storage uploads come back as relative paths ("/uploads/..."), which
+  // expo-image can't load on native — make them absolute here so every screen
+  // that renders these photos gets a usable URL.
+  return response.data.map((session) => ({
+    ...session,
+    photos: session.photos.map((photo) => ({ ...photo, url: resolveMediaUrl(photo.url) ?? photo.url }))
+  }));
 }
 
 export async function getProgressReport(params: { range?: "weekly" | "monthly" } = {}): Promise<ProgressReport> {
@@ -73,5 +80,8 @@ export async function getProgressReport(params: { range?: "weekly" | "monthly" }
   const response = await authedRequest<ApiEnvelope<ProgressReport>>({
     path: `/progress/report${query.toString() ? `?${query}` : ""}`
   });
-  return response.data;
+  return {
+    ...response.data,
+    photos: response.data.photos.map((photo) => ({ ...photo, url: resolveMediaUrl(photo.url) ?? photo.url }))
+  };
 }

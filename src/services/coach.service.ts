@@ -23,11 +23,16 @@ export type Coach = {
   experienceYears: number | null;
   profileImageUrl: string | null;
   isAcceptingClients: boolean;
+  isHeadCoach?: boolean;
+  /** Note sent to a client in Chats when they book a session with this coach. */
+  bookingMessage?: string | null;
   createdAt: string;
   updatedAt: string;
   user: { fullName: string; email: string };
   availability: CoachAvailabilitySlot[];
 };
+
+export type AssignedCoach = { id: string; userId: string; user: { fullName: string; email: string } };
 
 export async function getCoaches(params: { page?: number; limit?: number; specialty?: string; sortBy?: "createdAt" | "experienceYears"; sortOrder?: "asc" | "desc" } = {}) {
   const query = new URLSearchParams();
@@ -55,6 +60,34 @@ export async function getCoachAvailability(coachId: string): Promise<CoachAvaila
   return response.data;
 }
 
+export type AvailabilitySlotInput = { dayOfWeek: DayOfWeek; startTime: string; endTime: string; isActive?: boolean };
+
+export async function addAvailabilitySlot(coachId: string, slot: AvailabilitySlotInput): Promise<CoachAvailabilitySlot> {
+  const response = await authedRequest<ApiEnvelope<CoachAvailabilitySlot>>({
+    path: `/coaches/${coachId}/availability`,
+    method: "POST",
+    body: slot
+  });
+  return response.data;
+}
+
+export async function updateAvailabilitySlot(
+  coachId: string,
+  slotId: string,
+  changes: Partial<AvailabilitySlotInput>
+): Promise<CoachAvailabilitySlot> {
+  const response = await authedRequest<ApiEnvelope<CoachAvailabilitySlot>>({
+    path: `/coaches/${coachId}/availability/${slotId}`,
+    method: "PUT",
+    body: changes
+  });
+  return response.data;
+}
+
+export async function deleteAvailabilitySlot(coachId: string, slotId: string): Promise<void> {
+  await authedRequest<ApiEnvelope<null>>({ path: `/coaches/${coachId}/availability/${slotId}`, method: "DELETE" });
+}
+
 export async function getMyCoachProfile(): Promise<Coach> {
   const response = await authedRequest<ApiEnvelope<Coach>>({ path: "/coaches/me" });
   return response.data;
@@ -65,6 +98,7 @@ export type UpdateCoachProfilePayload = {
   specialties?: string[];
   experienceYears?: number;
   isAcceptingClients?: boolean;
+  bookingMessage?: string | null;
 };
 
 export async function updateMyCoachProfile(payload: UpdateCoachProfilePayload): Promise<Coach> {

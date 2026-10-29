@@ -14,6 +14,8 @@ export type UpcomingCalendarItem = {
   status: string;
   // Only present on Google events.
   source?: "GOOGLE_CALENDAR";
+  // Session join link (appointments only).
+  meetingLink?: string | null;
 };
 
 export async function getUpcoming(): Promise<UpcomingCalendarItem[]> {

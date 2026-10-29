@@ -26,7 +26,9 @@ export function TransformationPhotoCard({ title, angle, imageUri, isUploading, o
         {isUploading ? (
           <ActivityIndicator color="#2563EB" />
         ) : imageUri ? (
-          <Image source={{ uri: imageUri }} className="h-full w-full" contentFit="cover" transition={150} />
+          // Explicit style (not className): expo-image only honours className when
+          // NativeWind's interop is registered, otherwise it renders 0x0 on Android.
+          <Image source={{ uri: imageUri }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={150} />
         ) : (
           <>
             <View className="absolute inset-0">

@@ -17,6 +17,7 @@ import {
 } from "@/services/auth.service";
 import { getMe } from "@/services/user.service";
 import { resolveMediaUrl } from "@/services/apiClient";
+import { saveAuthSession } from "@/services/sessionStorage";
 
 type AppRoute = "MainTabs" | "Login" | "Onboarding";
 
@@ -46,7 +47,6 @@ type AppState = {
   authSession: AuthSession | null;
   authUser: AuthUser | null;
   profile: Profile;
-  progressPercentage: number;
   todaySteps: number;
   completeOnboarding: () => void;
   bootstrapAuth: () => Promise<AppRoute>;
@@ -72,18 +72,25 @@ type AppState = {
   logout: () => Promise<void>;
 };
 
-const defaultProfile: Profile = {
-  name: "Bobby Mathews",
-  username: "bobby",
-  email: "bobby@fitnerve.com",
-  goalSummary: "Fat loss and strength building",
-  age: "29",
-  weight: "88kg",
-  height: "173cm",
-  gender: "Male",
+// Nothing is shown until the signed-in account provides it (this used to be a demo person,
+// "Bobby Mathews, 88kg, 173cm", which new users saw as their own stats).
+const emptyProfile: Profile = {
+  name: "",
+  username: "",
+  email: "",
+  goalSummary: "",
+  age: "",
+  weight: "",
+  height: "",
+  gender: "",
   profileImageUri: undefined,
-  fitnessGoals: ["Lose Fat", "Strength Training"]
+  fitnessGoals: []
 };
+
+// Cached profile values may only fill gaps for the same account, never for a different person.
+function isSameUser(current: AuthUser | null | undefined, next: AuthUser | null | undefined) {
+  return Boolean(current?.id && next?.id && current.id === next.id);
+}
 
 function formatMeasurement(value: string | number | undefined, suffix: "kg" | "cm") {
   if (value === undefined || value === null) {
@@ -114,10 +121,11 @@ type ServerProfile = {
   gender?: string | null;
 };
 
-function mapUserToProfile(user: AuthUser | null | undefined, previousProfile: Profile): Profile {
+function mapUserToProfile(user: AuthUser | null | undefined, cachedProfile: Profile, sameUser: boolean): Profile {
   if (!user) {
-    return previousProfile;
+    return sameUser ? cachedProfile : emptyProfile;
   }
+  const previousProfile = sameUser ? cachedProfile : emptyProfile;
 
   // The backend nests physical-stat fields (age/weight/height/gender/photo)
   // under `user.profile` (the UserProfile table) — they are never flat on
@@ -165,8 +173,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   isRestoringSession: false,
   authSession: null,
   authUser: null,
-  profile: defaultProfile,
-  progressPercentage: 82,
+  profile: emptyProfile,
   todaySteps: 0,
   completeOnboarding: () => set({ hasCompletedOnboarding: true }),
   bootstrapAuth: async () => {
@@ -176,11 +183,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       const session = await restoreAuthSession();
 
       if (session) {
+        // Refresh assignment/role on restore so admin coach swaps take effect
+        // without requiring users to sign out. Keep startup resilient offline.
+        let restoredUser = session.user ?? null;
+        if (restoredUser?.id) {
+          try {
+            restoredUser = await getMe();
+            session.user = restoredUser;
+            await saveAuthSession(session);
+          } catch {
+            // Cached user data remains usable if the API is temporarily offline.
+          }
+        }
         set((state) => ({
           ...resolveAuthState(session),
           authSession: session,
-          authUser: session.user ?? null,
-          profile: mapUserToProfile(session.user ?? null, state.profile)
+          authUser: restoredUser,
+          profile: mapUserToProfile(restoredUser, state.profile, isSameUser(state.authUser, restoredUser))
         }));
 
         return "MainTabs";
@@ -207,7 +226,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ...resolveAuthState(result.session ?? null),
         authSession: result.session ?? null,
         authUser: result.user ?? null,
-        profile: mapUserToProfile(result.user ?? null, state.profile)
+        profile: mapUserToProfile(result.user ?? null, state.profile, isSameUser(state.authUser, result.user))
       }));
 
       return result.session;
@@ -227,7 +246,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           ...resolveAuthState(result.session ?? null),
           authSession: result.session ?? null,
           authUser: result.user ?? null,
-          profile: mapUserToProfile(result.user ?? null, state.profile)
+          profile: mapUserToProfile(result.user ?? null, state.profile, isSameUser(state.authUser, result.user))
         }));
       } else {
         set({ authStatus: "unauthenticated", isAuthenticated: false, authSession: null, authUser: null });
@@ -249,7 +268,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ...resolveAuthState(result.session ?? null),
         authSession: result.session ?? null,
         authUser: result.user ?? null,
-        profile: mapUserToProfile(result.user ?? null, state.profile)
+        profile: mapUserToProfile(result.user ?? null, state.profile, isSameUser(state.authUser, result.user))
       }));
 
       return result.session;
@@ -273,7 +292,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           ...resolveAuthState(result.session ?? null),
           authSession: result.session ?? null,
           authUser: result.user ?? null,
-          profile: mapUserToProfile(result.user ?? null, state.profile)
+          profile: mapUserToProfile(result.user ?? null, state.profile, isSameUser(state.authUser, result.user))
         }));
       } else {
         await logoutFromBackend();
@@ -289,7 +308,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   refreshProfile: async () => {
     try {
       const user = await getMe();
-      set((state) => ({ authUser: user, profile: mapUserToProfile(user, state.profile) }));
+      set((state) => ({ authUser: user, profile: mapUserToProfile(user, state.profile, isSameUser(state.authUser, user)) }));
     } catch {
       // Non-fatal — keep whatever profile data is already cached locally.
     }
@@ -320,6 +339,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   logout: async () => {
     const refreshToken = get().authSession?.refreshToken;
     await logoutFromBackend(refreshToken);
-    set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null });
+    // Clear the profile too, so the next person to sign in on this device never sees it.
+    set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null, profile: emptyProfile });
   }
 }));

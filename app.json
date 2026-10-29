@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitNerve",
     "slug": "fitnerve",
-    "version": "1.0.0",
+    "version": "1.1.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/images/Fitnerve.png",
@@ -46,7 +46,7 @@
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
             "minSdkVersion": 26,
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],

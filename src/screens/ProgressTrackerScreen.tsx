@@ -11,7 +11,7 @@ import { TransformationPhotoCard } from "@/components/TransformationPhotoCard";
 import { colors } from "@/theme/colors";
 import { BackButton } from "@/components/BackButton";
 import { RootStackParamList } from "@/types/navigation";
-import { pickImageFromLibrary } from "@/utils/imagePicker";
+import { pickImage } from "@/utils/imagePicker";
 import {
   getProgressPhotoSessions,
   getProgressReport,
@@ -96,19 +96,26 @@ export function ProgressTrackerScreen() {
     });
 
   const handlePickPhoto = async (angle: UiAngle) => {
-    const uri = await pickImageFromLibrary();
+    let image: Awaited<ReturnType<typeof pickImage>>;
+    try {
+      image = await pickImage();
+    } catch (err) {
+      notify("Couldn't open your photos", getAuthErrorMessage(err, "Please try again."));
+      return;
+    }
 
-    if (!uri) {
+    if (!image) {
       return;
     }
 
     setUploadingAngle(angle);
 
     try {
-      await uploadProgressPhoto(uri, ANGLE_TO_API[angle], activeSessionId);
+      await uploadProgressPhoto(image, ANGLE_TO_API[angle], activeSessionId);
       await loadSessions();
     } catch (err) {
-      setError(getAuthErrorMessage(err, "Unable to upload the photo."));
+      // An alert, not the error line at the top of the screen, which is out of view down here.
+      notify("Photo not uploaded", getAuthErrorMessage(err, "Unable to upload the photo. Please try again."));
     } finally {
       setUploadingAngle(undefined);
     }

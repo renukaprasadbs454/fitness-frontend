@@ -1,5 +1,6 @@
 import "react-native-gesture-handler";
 import "./global.css";
+import "./src/utils/nativewindInterop";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";

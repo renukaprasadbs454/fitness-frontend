@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import { useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { LinearGradient } from "expo-linear-gradient";
-import { Image } from "expo-image";
 import MaterialCommunityIcons from "@/components/Icon";
 import { ChatBubble } from "@/components/ChatBubble";
 import { useAppStore } from "@/store/appStore";
 import { getRooms, getMessages, sendTextMessage, sendImageMessage, markSeen, clearMessages, type ChatMessage, type ChatRoomSummary } from "@/services/chat.service";
 import { resolveMediaUrl } from "@/services/apiClient";
-import { RootStackParamList } from "@/types/navigation";
+import { MainTabParamList, RootStackParamList } from "@/types/navigation";
 import {
   connectChatSocket,
   disconnectChatSocket,
@@ -22,7 +22,9 @@ import {
   sendTyping,
   isSocketConnected
 } from "@/services/chatSocket";
-import { pickImageFromLibrary } from "@/utils/imagePicker";
+import { pickImage } from "@/utils/imagePicker";
+import { RemoteImage } from "@/components/RemoteImage";
+import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { confirmAction, notify } from "@/utils/alerts";
 
@@ -129,7 +131,15 @@ export function ChatScreen() {
   const isCoach = authUser?.role === "COACH";
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
+  // Chats opened from elsewhere (e.g. the chat button on a session) arrive with a roomId.
+  const route = useRoute<RouteProp<MainTabParamList, "Chat">>();
+  const tabNavigation = useNavigation<BottomTabNavigationProp<MainTabParamList, "Chat">>();
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const [rooms, setRooms] = useState<ChatRoomSummary[]>([]);
   const [room, setRoom] = useState<ChatRoomSummary>();
+  const roomRef = useRef<ChatRoomSummary | undefined>(undefined);
+  roomRef.current = room;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -139,39 +149,54 @@ export function ChatScreen() {
   const listRef = useRef<FlatList<ListItem>>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const openRoom = useCallback(
+    async (activeRoom: ChatRoomSummary, isCancelled: () => boolean = () => false) => {
+      setRoom(activeRoom);
+      setIsOtherTyping(false);
+
+      const { items } = await getMessages(activeRoom.id).catch(() => ({ items: [] as ChatMessage[] }));
+      if (isCancelled()) return;
+      setMessages(items);
+      setIsLoading(false);
+      markSeen(activeRoom.id).catch(() => undefined);
+      setRooms((current) => current.map((r) => (r.id === activeRoom.id ? { ...r, unreadCount: 0 } : r)));
+
+      if (accessToken) {
+        connectChatSocket(accessToken);
+        joinRoom(activeRoom.id);
+      }
+    },
+    [accessToken]
+  );
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
 
       (async () => {
-        const rooms = await getRooms().catch(() => []);
+        const list = await getRooms().catch(() => []);
         if (cancelled) return;
+        setRooms(list);
 
-        const activeRoom = rooms[0];
-        setRoom(activeRoom);
+        // Priority: the room we were sent to, then the one already open, then the latest.
+        const wantedId = routeRef.current.params?.roomId;
+        const activeRoom = list.find((r) => r.id === wantedId) ?? list.find((r) => r.id === roomRef.current?.id) ?? list[0];
+        if (wantedId) tabNavigation.setParams({ roomId: undefined });
 
         if (!activeRoom) {
+          setRoom(undefined);
           setIsLoading(false);
           return;
         }
 
-        const { items } = await getMessages(activeRoom.id).catch(() => ({ items: [] as ChatMessage[] }));
-        if (cancelled) return;
-        setMessages(items);
-        setIsLoading(false);
-        markSeen(activeRoom.id).catch(() => undefined);
-
-        if (accessToken) {
-          connectChatSocket(accessToken);
-          joinRoom(activeRoom.id);
-        }
+        await openRoom(activeRoom, () => cancelled);
       })();
 
       return () => {
         cancelled = true;
         disconnectChatSocket();
       };
-    }, [accessToken])
+    }, [openRoom, tabNavigation])
   );
 
   useEffect(() => {
@@ -266,16 +291,16 @@ export function ChatScreen() {
 
   const handleAttachImage = async () => {
     if (!room) return;
-    const uri = await pickImageFromLibrary();
-    if (!uri) return;
+    const image = await pickImage();
+    if (!image) return;
 
     setIsSendingImage(true);
 
     try {
-      const message = await sendImageMessage(room.id, uri);
+      const message = await sendImageMessage(room.id, image);
       setMessages((current) => [...current, message]);
-    } catch {
-      // Best-effort — image upload failures are non-fatal to the chat flow.
+    } catch (error) {
+      notify("Photo not sent", getAuthErrorMessage(error, "We couldn't send that photo. Please try again."));
     } finally {
       setIsSendingImage(false);
     }
@@ -298,9 +323,9 @@ export function ChatScreen() {
           <Text className="mt-2 text-center text-sm text-muted">Clients you book sessions with will appear here.</Text>
         ) : (
           <>
-            <Text className="mt-2 mb-4 text-center text-sm text-muted">You can start a conversation anytime — find a coach or open a new chat.</Text>
+            <Text className="mt-2 mb-4 text-center text-sm text-muted">Chats appear here once you book a session with a coach.</Text>
             <Pressable onPress={() => navigation.navigate("Coaches")} className="rounded-full bg-primary px-5 py-3">
-              <Text className="font-semibold text-white">Find a Coach</Text>
+              <Text className="font-semibold text-white">Find a Coach to Book</Text>
             </Pressable>
           </>
         )}
@@ -318,7 +343,7 @@ export function ChatScreen() {
           <View className="relative mr-3">
             <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/15">
               {participantAvatarUrl ? (
-                <Image source={{ uri: participantAvatarUrl }} className="h-full w-full" contentFit="cover" />
+                <RemoteImage uri={participantAvatarUrl} compact fallbackIcon="account" fallbackColor="#FFFFFF" className="h-full w-full bg-transparent" />
               ) : (
                 <Text className="text-base font-bold text-white">{participantInitial}</Text>
               )}
@@ -340,6 +365,34 @@ export function ChatScreen() {
             <MaterialCommunityIcons name="delete-sweep-outline" size={20} color="#FFFFFF" />
           </Pressable>
         </LinearGradient>
+        {rooms.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="grow-0 border-b border-white/70 bg-white/60"
+            contentContainerClassName="px-4 py-2"
+          >
+            {rooms.map((r) => {
+              const active = r.id === room.id;
+              return (
+                <Pressable
+                  key={r.id}
+                  onPress={() => (active ? undefined : openRoom(r))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open chat with ${r.participant.name}`}
+                  className={`mr-2 flex-row items-center rounded-full px-4 py-2 ${active ? "bg-primary" : "bg-white"}`}
+                >
+                  <Text className={`text-sm font-semibold ${active ? "text-white" : "text-slate-700"}`}>{r.participant.name}</Text>
+                  {!active && r.unreadCount > 0 ? (
+                    <View className="ml-2 h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5">
+                      <Text className="text-[11px] font-bold text-white">{r.unreadCount}</Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
         <FlatList
           ref={listRef}
           contentContainerClassName="px-4 pb-28 pt-4"
@@ -381,7 +434,7 @@ export function ChatScreen() {
                 <View className="mr-2 w-7 items-center justify-center">
                   <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-slate-200">
                     {participantAvatarUrl ? (
-                      <Image source={{ uri: participantAvatarUrl }} className="h-full w-full" contentFit="cover" />
+                      <RemoteImage uri={participantAvatarUrl} compact fallbackIcon="account" className="h-full w-full" />
                     ) : (
                       <Text className="text-xs font-bold text-slate-500">{participantInitial}</Text>
                     )}
@@ -398,6 +451,8 @@ export function ChatScreen() {
           <Pressable
             onPress={handleAttachImage}
             disabled={isSendingImage}
+            accessibilityRole="button"
+            accessibilityLabel="Send a photo"
             className="mb-1 mr-2 h-11 w-11 items-center justify-center rounded-full bg-slate-100"
             style={{ opacity: isSendingImage ? 0.6 : 1 }}
           >

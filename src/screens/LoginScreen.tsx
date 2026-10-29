@@ -51,6 +51,12 @@ export function LoginScreen({ navigation }: Props) {
         routes: [{ name: "MainTabs", params: { screen: "Home" } }]
       });
     } catch (error) {
+      // The account exists but its email isn't verified yet: the server just sent a new code.
+      if (isAuthError(error) && error.code === "EMAIL_NOT_VERIFIED") {
+        navigation.navigate("VerifyOtp", { email: email.trim().toLowerCase(), purpose: "REGISTRATION" });
+        return;
+      }
+
       const fieldErrors = getAuthErrorFieldErrors(error);
 
       if (fieldErrors?.email) {

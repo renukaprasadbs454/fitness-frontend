@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { AppState, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CompositeNavigationProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -23,6 +23,20 @@ type Nav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, "Home">,
   NativeStackNavigationProp<RootStackParamList>
 >;
+
+const DAILY_STEP_GOAL = 10000;
+
+// Follows the device clock instead of always saying "Good Morning".
+function greeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return "Good Morning";
+  if (hour >= 12 && hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
+
+function formatSessionTime(iso: string) {
+  return new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
 
 function DashboardHeader({ onPressNotifications }: { onPressNotifications: () => void }) {
   return (
@@ -79,6 +93,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
   const quickActions = [
     { title: "Coach Profile", subtitle: "Bio, specialties & availability", icon: "account-heart", action: () => navigation.navigate("CoachProfile"), bg: "bg-sky-50", color: "#0EA5E9" },
     { title: "Messages", subtitle: "Reply to clients", icon: "chat-processing", action: () => navigation.navigate("Chat"), bg: "bg-violet-50", color: "#7C3AED" },
+    { title: "Schedule", subtitle: "Set up client sessions", icon: "calendar-plus", action: () => navigation.navigate("ScheduleSession"), bg: "bg-emerald-50", color: "#059669" },
     { title: "Learn", subtitle: "Blogs & tips", icon: "book-open-variant", action: () => navigation.navigate("Content"), bg: "bg-amber-50", color: "#D97706" }
   ];
 
@@ -87,7 +102,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
       <DashboardHeader onPressNotifications={() => navigation.navigate("Notifications")} />
 
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
-        <Text className="text-sm font-medium text-sky-100">Good Morning, Coach</Text>
+        <Text className="text-sm font-medium text-sky-100">{`${greeting()}, Coach`}</Text>
         <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{profileName} 👋</Text>
         <Text className="mt-3 text-sm leading-6 text-sky-100">
           Here&apos;s your schedule and client tools — keep sessions on track and your profile up to date.
@@ -126,7 +141,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
           >
             <Text className="text-base font-semibold text-text">{item.title}</Text>
             <Text className="mt-1 text-sm text-muted">
-              {item.user.fullName} • {new Date(item.scheduledAt).toLocaleString()}
+              {`${item.user.fullName} • ${formatSessionTime(item.scheduledAt)}`}
             </Text>
           </Pressable>
         ))
@@ -137,8 +152,9 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
 
 function MemberDashboard({ navigation }: { navigation: Nav }) {
   const profileName = useAppStore((state) => state.profile.name);
-  const progressPercentage = useAppStore((state) => state.progressPercentage);
   const todaySteps = useAppStore((state) => state.todaySteps);
+  // The hero ring is today's progress toward a 10,000-step day (it was a fixed 82%).
+  const progressPercentage = Math.min(100, Math.round((todaySteps / DAILY_STEP_GOAL) * 100));
   const setTodaySteps = useAppStore((state) => state.setTodaySteps);
 
   const [report, setReport] = useState<ActivityReport>();
@@ -180,12 +196,13 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   }, [loadTodaySteps]);
 
   return (
+    <View className="flex-1 bg-background">
     <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <DashboardHeader onPressNotifications={() => navigation.navigate("Notifications")} />
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-4">
-            <Text className="text-sm font-medium text-sky-100">Good Morning</Text>
+            <Text className="text-sm font-medium text-sky-100">{greeting()}</Text>
             <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{profileName} 👋</Text>
             <Text className="mt-3 text-sm leading-6 text-sky-100">Transform Your Fitness Journey with one focused session, one clean meal, and one better habit today.</Text>
           </View>
@@ -205,7 +222,28 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
             </Text>
           </View>
         </View>
+        {upcoming?.type === "APPOINTMENT" && upcoming.meetingLink ? (
+          <Pressable
+            onPress={() => upcoming.meetingLink && Linking.openURL(upcoming.meetingLink).catch(() => undefined)}
+            accessibilityRole="link"
+            className="mt-3 flex-row items-center justify-center rounded-[20px] bg-white px-4 py-3"
+          >
+            <MaterialCommunityIcons name="video-outline" size={18} color="#047857" />
+            <Text className="ml-2 text-sm font-bold text-emerald-700">Join session</Text>
+          </Pressable>
+        ) : null}
       </LinearGradient>
+
+      <Pressable
+        onPress={() => navigation.navigate("Packages")}
+        className="mt-4 flex-row items-center justify-between rounded-[26px] border border-primary/20 bg-white p-4 shadow-soft shadow-slate-900/5"
+      >
+        <View className="flex-1 pr-3">
+          <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-primary">Membership</Text>
+          <Text className="mt-1 text-base font-semibold text-text">Save up to 58% on longer plans</Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color="#2563EB" />
+      </Pressable>
 
       <SectionHeader
         title="Today's Stats"
@@ -227,7 +265,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
           { title: "BMI", subtitle: latestBmi ? `${Number(latestBmi.bmi).toFixed(1)} ${latestBmi.category}` : "Calculate now", icon: "scale-bathroom", action: () => navigation.navigate("BMICalculator"), bg: "bg-orange-50", color: "#F97316" },
           { title: "Calories", subtitle: "Calculate targets", icon: "fire", action: () => navigation.navigate("CalorieCalculator"), bg: "bg-rose-50", color: "#EF4444" },
           { title: "Progress", subtitle: "View trends", icon: "chart-line", action: () => navigation.navigate("ProgressTracker"), bg: "bg-emerald-50", color: "#22C55E" },
-          { title: "Coach", subtitle: upcoming ? new Date(upcoming.scheduledAt).toLocaleString() : "Find a coach", icon: "account-heart", action: () => navigation.navigate("Coaches"), bg: "bg-sky-50", color: "#0EA5E9" },
+          { title: "Coach", subtitle: upcoming ? formatSessionTime(upcoming.scheduledAt) : "Find a coach", icon: "account-heart", action: () => navigation.navigate("Coaches"), bg: "bg-sky-50", color: "#0EA5E9" },
           { title: "Activity", subtitle: `${todaySteps.toLocaleString()} steps`, icon: "run", action: () => navigation.navigate("Activity"), bg: "bg-violet-50", color: "#7C3AED" },
           { title: "Learn", subtitle: "Blogs & tips", icon: "book-open-variant", action: () => navigation.navigate("Content"), bg: "bg-amber-50", color: "#D97706" }
         ].map((item) => (
@@ -273,5 +311,16 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
         </View>
       ))}
     </ScrollView>
+      <Pressable
+        onPress={() => navigation.navigate("Booking")}
+        accessibilityRole="button"
+        accessibilityLabel="Book Appointment"
+        style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
+        className="absolute bottom-5 right-5 flex-row items-center rounded-full bg-primary px-5 py-4 shadow-card shadow-slate-900/20"
+      >
+        <MaterialCommunityIcons name="calendar-month" size={18} color="#FFFFFF" />
+        <Text className="ml-2 text-sm font-semibold text-white">Book Appointment</Text>
+      </Pressable>
+    </View>
   );
 }

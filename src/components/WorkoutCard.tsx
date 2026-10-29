@@ -2,6 +2,8 @@ import { Image, Pressable, Text, View } from "react-native";
 import MaterialCommunityIcons from "@/components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { getWorkoutImage } from "@/utils/workoutImages";
+import { resolveMediaUrl } from "@/services/apiClient";
+import { RemoteImage } from "@/components/RemoteImage";
 
 type Props = {
   title: string;
@@ -18,17 +20,15 @@ type Props = {
 
 export function WorkoutCard({ title, description, duration, difficulty, accent, category, imageUrl, tag, note, onPress }: Props) {
   const localImageConfig = getWorkoutImage(category || title);
+  // Uploaded covers can come back as relative "/uploads/..." paths (local storage); make them absolute.
+  const coverUrl = resolveMediaUrl(imageUrl);
 
   return (
     <Pressable onPress={onPress} className="mb-5 overflow-hidden rounded-[32px] border border-slate-100 bg-white shadow-card shadow-slate-900/10">
       {/* Hero — Zoomed out image container so 100% of the image is seen with margin */}
-      {imageUrl && (imageUrl.startsWith("http") || imageUrl.startsWith("file")) ? (
+      {coverUrl && (coverUrl.startsWith("http") || coverUrl.startsWith("file")) ? (
         <View className="relative h-56 w-full items-center justify-center p-6 bg-slate-50">
-          <Image
-            source={{ uri: imageUrl }}
-            style={{ width: "90%", height: "90%" }}
-            resizeMode="contain"
-          />
+          <RemoteImage uri={coverUrl} contentFit="contain" className="bg-transparent" style={{ width: "90%", height: "90%" }} />
           <View className="absolute left-4 top-4 rounded-full bg-white/90 px-3.5 py-1.5 shadow-sm border border-slate-100">
             <Text className="text-xs font-bold uppercase tracking-[1.2px]" style={{ color: accent }}>
               {difficulty}
