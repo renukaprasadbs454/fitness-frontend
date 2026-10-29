@@ -17,6 +17,7 @@ import {
 } from "@/services/auth.service";
 import { getMe } from "@/services/user.service";
 import { resolveMediaUrl } from "@/services/apiClient";
+import { saveAuthSession } from "@/services/sessionStorage";
 
 type AppRoute = "MainTabs" | "Login" | "Onboarding";
 
@@ -182,11 +183,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       const session = await restoreAuthSession();
 
       if (session) {
+        // Refresh assignment/role on restore so admin coach swaps take effect
+        // without requiring users to sign out. Keep startup resilient offline.
+        let restoredUser = session.user ?? null;
+        if (restoredUser?.id) {
+          try {
+            restoredUser = await getMe();
+            session.user = restoredUser;
+            await saveAuthSession(session);
+          } catch {
+            // Cached user data remains usable if the API is temporarily offline.
+          }
+        }
         set((state) => ({
           ...resolveAuthState(session),
           authSession: session,
-          authUser: session.user ?? null,
-          profile: mapUserToProfile(session.user ?? null, state.profile, isSameUser(state.authUser, session.user))
+          authUser: restoredUser,
+          profile: mapUserToProfile(restoredUser, state.profile, isSameUser(state.authUser, restoredUser))
         }));
 
         return "MainTabs";

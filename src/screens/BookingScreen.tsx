@@ -95,7 +95,7 @@ export function BookingScreen() {
       setFavoriteIds((ids) => (next ? ids.filter((x) => x !== id) : [...ids, id]));
     }
   };
-  const [coachId, setCoachId] = useState<string | undefined>(route.params?.coachId);
+  const [coachId, setCoachId] = useState<string | undefined>(assignedCoachId ?? route.params?.coachId);
   const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
   const [dateOffset, setDateOffset] = useState(0); // 0=today,1=tomorrow
@@ -111,6 +111,14 @@ export function BookingScreen() {
   const dayOfWeek = DAY_NAMES[date.getDay()];
 
   useEffect(() => {
+    if (assignedCoachId) {
+      setCoachId(assignedCoachId);
+      return;
+    }
+    if (route.params?.coachId) {
+      setCoachId(route.params.coachId);
+      return;
+    }
     // Favourite coaches are listed first (and pre-selected) so they are quick to book again.
     Promise.all([getCoaches({ limit: 100 }), getFavoriteCoachIds().catch(() => [] as string[])])
       .then(([{ items }, favorites]) => {
@@ -118,13 +126,12 @@ export function BookingScreen() {
         setCoaches(items);
         // Default to the coach assigned to you, then a favourite, then the first in the list.
         if (!coachId) {
-          const assigned = items.find((c) => c.id === assignedCoachId);
-          setCoachId((assigned ?? items.find((c) => favorites.includes(c.id)) ?? items[0])?.id);
+          setCoachId((items.find((c) => favorites.includes(c.id)) ?? items[0])?.id);
         }
       })
       .catch(() => undefined)
       .finally(() => setIsLoadingCoaches(false));
-  }, []);
+  }, [assignedCoachId, route.params?.coachId]);
 
   useEffect(() => {
     if (!coachId) return;
