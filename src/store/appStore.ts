@@ -183,6 +183,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       const session = await restoreAuthSession();
 
       if (session) {
+        // Render cached account data immediately, then refresh assignment/role
+        // in the background so startup does not wait on a network request.
         const restoredUser = session.user ?? null;
         set((state) => ({
           ...resolveAuthState(session),
@@ -191,7 +193,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           profile: mapUserToProfile(restoredUser, state.profile, isSameUser(state.authUser, restoredUser))
         }));
 
-        // Show the cached session immediately; refresh the assignment/role in the background.
+        // Refresh role and assignment without blocking the initial screen.
         if (restoredUser?.id) {
           void getMe().then(async (freshUser) => {
             session.user = freshUser;
