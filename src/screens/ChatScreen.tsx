@@ -248,7 +248,7 @@ export function ChatScreen() {
   const handleSend = async () => {
     const trimmed = draft.trim();
 
-    if (!trimmed || !room) {
+    if (!trimmed || !room || room.canSend === false) {
       return;
     }
 
@@ -291,7 +291,7 @@ export function ChatScreen() {
   };
 
   const handleAttachImage = async () => {
-    if (!room) return;
+    if (!room || room.canSend === false) return;
     const image = await pickImage();
     if (!image) return;
 
@@ -366,6 +366,11 @@ export function ChatScreen() {
             <MaterialCommunityIcons name="delete-sweep-outline" size={20} color="#FFFFFF" />
           </Pressable>
         </LinearGradient>
+        {room.canSend === false ? (
+          <View className="border-b border-amber-200 bg-amber-50 px-5 py-3">
+            <Text className="text-sm font-medium text-amber-900">This chat is read-only because your coach assignment changed. You can still view the conversation history.</Text>
+          </View>
+        ) : null}
         {rooms.length > 1 ? (
           <ScrollView
             horizontal
@@ -383,7 +388,7 @@ export function ChatScreen() {
                   accessibilityLabel={`Open chat with ${r.participant.name}`}
                   className={`mr-2 flex-row items-center rounded-full px-4 py-2 ${active ? "bg-primary" : "bg-white"}`}
                 >
-                  <Text className={`text-sm font-semibold ${active ? "text-white" : "text-slate-700"}`}>{r.participant.name}</Text>
+                  <Text className={`text-sm font-semibold ${active ? "text-white" : "text-slate-700"}`}>{r.participant.name}{r.isArchived ? " · Past coach" : ""}</Text>
                   {!active && r.unreadCount > 0 ? (
                     <View className="ml-2 h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5">
                       <Text className="text-[11px] font-bold text-white">{r.unreadCount}</Text>
@@ -451,7 +456,7 @@ export function ChatScreen() {
         <View className="absolute bottom-0 left-0 right-0 flex-row items-end border-t border-white/80 bg-white px-4 py-3">
           <Pressable
             onPress={handleAttachImage}
-            disabled={isSendingImage}
+            disabled={isSendingImage || room.canSend === false}
             accessibilityRole="button"
             accessibilityLabel="Send a photo"
             className="mb-1 mr-2 h-11 w-11 items-center justify-center rounded-full bg-slate-100"
@@ -462,7 +467,8 @@ export function ChatScreen() {
           <TextInput
             value={draft}
             onChangeText={handleChangeDraft}
-            placeholder="Type a message"
+            editable={room.canSend !== false}
+            placeholder={room.canSend === false ? "Chat history is read-only" : "Type a message"}
             placeholderTextColor="#94A3B8"
             multiline
             className="mr-3 flex-1 rounded-[22px] bg-slate-100 px-4 py-3 text-base text-slate-900"
@@ -471,7 +477,7 @@ export function ChatScreen() {
           />
           <Pressable
             onPress={handleSend}
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || room.canSend === false}
             style={({ pressed }) => ({
               transform: [{ scale: pressed ? 0.96 : 1 }],
               opacity: draft.trim() ? 1 : 0.65

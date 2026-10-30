@@ -224,18 +224,24 @@ export function HelpCenterScreen() {
             value={subject}
             onChangeText={setSubject}
             placeholder="Subject"
+            placeholderTextColor="#64748B"
             maxLength={150}
-            className="mt-3 rounded-2xl border border-border bg-slate-50 px-4 py-3.5 text-base text-text"
+            selectionColor="#2563EB"
+            style={{ color: "#0F172A", backgroundColor: "#F8FAFC", fontSize: 16, paddingHorizontal: 16, paddingVertical: 14 }}
+            className="mt-3 rounded-2xl border border-border bg-slate-50 px-4 py-3.5 text-base text-slate-900"
           />
           <TextInput
             value={message}
             onChangeText={setMessage}
             placeholder="How can we help?"
+            placeholderTextColor="#64748B"
             multiline
             numberOfLines={5}
             maxLength={4000}
             textAlignVertical="top"
-            className="mt-3 min-h-[120px] rounded-2xl border border-border bg-slate-50 px-4 py-3.5 text-base text-text"
+            selectionColor="#2563EB"
+            style={{ color: "#0F172A", backgroundColor: "#F8FAFC", fontSize: 16, paddingHorizontal: 16, paddingVertical: 14, minHeight: 120 }}
+            className="mt-3 min-h-[120px] rounded-2xl border border-border bg-slate-50 px-4 py-3.5 text-base text-slate-900"
           />
           {formError ? <Text className="mt-2 text-sm text-red-600">{formError}</Text> : null}
           <View className="mt-4">

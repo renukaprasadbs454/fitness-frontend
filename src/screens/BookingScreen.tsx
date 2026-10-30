@@ -115,21 +115,17 @@ export function BookingScreen() {
   useEffect(() => {
     if (assignedCoachId) {
       setCoachId(assignedCoachId);
-      return;
-    }
-    if (route.params?.coachId) {
+    } else if (route.params?.coachId) {
       setCoachId(route.params.coachId);
-      return;
     }
-    // Favourite coaches are listed first (and pre-selected) so they are quick to book again.
+    // Always load the directory so assigned users can review every coach.
+    // Assigned coach remains the only selectable coach for existing clients.
     Promise.all([getCoaches({ limit: 100 }), getFavoriteCoachIds().catch(() => [] as string[])])
       .then(([{ items }, favorites]) => {
         setFavoriteIds(favorites);
         setCoaches(items);
-        // Default to the coach assigned to you, then a favourite, then the first in the list.
-        if (!coachId) {
-          setCoachId((items.find((c) => favorites.includes(c.id)) ?? items[0])?.id);
-        }
+        // First-time users can book any coach; default to a favourite, then the first.
+        if (!assignedCoachId && !route.params?.coachId) setCoachId((items.find((c) => favorites.includes(c.id)) ?? items[0])?.id);
       })
       .catch(() => undefined)
       .finally(() => setIsLoadingCoaches(false));
@@ -204,10 +200,19 @@ export function BookingScreen() {
           {isLoadingCoaches ? <ActivityIndicator color="#2563EB" /> : null}
           {orderedCoaches.map((c) => (
             <Animated.View key={c.id} layout={LinearTransition.duration(350)}>
-            <Pressable onPress={() => setCoachId(c.id)} className={`mb-2 rounded-2xl p-4 ${coachId === c.id ? "bg-primary" : "bg-slate-100"}`}>
+            <Pressable
+              onPress={() => { if (!assignedCoachId) setCoachId(c.id); }}
+              disabled={Boolean(assignedCoachId && assignedCoachId !== c.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: coachId === c.id, disabled: Boolean(assignedCoachId && assignedCoachId !== c.id) }}
+              className={`mb-2 rounded-2xl p-4 ${coachId === c.id ? "bg-primary" : "bg-slate-100"} ${assignedCoachId && assignedCoachId !== c.id ? "opacity-70" : ""}`}
+            >
               <View className="flex-row items-center justify-between">
                 <View className="flex-1 pr-3">
-                  <Text className={`text-base font-semibold ${coachId === c.id ? "text-white" : "text-slate-900"}`}>{c.user.fullName}</Text>
+                  <View className="flex-row flex-wrap items-center">
+                    <Text className={`text-base font-semibold ${coachId === c.id ? "text-white" : "text-slate-900"}`}>{c.user.fullName}</Text>
+                    {assignedCoachId === c.id ? <Text className={`ml-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-primary"}`}>Your coach</Text> : null}
+                  </View>
                   {c.bio ? <Text className={`mt-1 text-sm leading-5 ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.bio}</Text> : null}
                   {c.specialties?.length ? <Text className={`mt-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.specialties.join(" · ")}</Text> : null}
                   {c.experienceYears != null ? <Text className={`mt-1 text-xs ${coachId === c.id ? "text-blue-100" : "text-slate-500"}`}>{c.experienceYears} years experience</Text> : null}
@@ -231,6 +236,13 @@ export function BookingScreen() {
           ))}
           {!isLoadingCoaches && coaches.length === 0 ? <Text className="text-sm text-slate-500">No coaches available yet.</Text> : null}
         </View>
+        {assignedCoachId ? (
+          <Pressable onPress={() => navigation.navigate("CoachDetail", { coachId: assignedCoachId })} className="-mt-2 mb-5">
+            <Text className="text-sm leading-5 text-muted">
+              Need to change your coach? <Text className="font-semibold text-primary">Report your existing coach</Text> if you are facing a problem. An admin will review your request.
+            </Text>
+          </Pressable>
+        ) : null}
 
         {coachDetails ? (
           <View className="mb-5 rounded-[24px] border border-slate-100 bg-white p-5 shadow-soft shadow-slate-900/5">

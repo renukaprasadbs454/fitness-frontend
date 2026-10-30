@@ -26,6 +26,9 @@ export type ChatRoomSummary = {
   lastMessage: ChatMessage | null;
   lastMessageAt: string | null;
   unreadCount: number;
+  /** False for history that remains readable after the coach assignment ends. */
+  canSend?: boolean;
+  isArchived?: boolean;
 };
 
 export async function getRooms(): Promise<ChatRoomSummary[]> {
