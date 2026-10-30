@@ -5,21 +5,28 @@ import type { ChatMessage } from "./chat.service";
 let socket: Socket | null = null;
 
 export function connectChatSocket(accessToken: string): Socket {
-  if (socket?.connected || socket?.active) {
+  if (socket && (socket.connected || socket.active)) {
     return socket;
   }
 
+  socket?.removeAllListeners();
+  socket?.disconnect();
+
   socket = io(`${getApiOrigin()}/chat`, {
     auth: { token: accessToken },
-    transports: ["websocket"],
-    forceNew: true
+    transports: ["websocket", "polling"],
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 5000
   });
 
   return socket;
 }
 
 export function joinRoom(roomId: string) {
-  socket?.emit("room:join", { roomId });
+  if (socket?.connected) socket.emit("room:join", { roomId });
+  else socket?.once("connect", () => socket?.emit("room:join", { roomId }));
 }
 
 export function leaveRoom(roomId: string) {

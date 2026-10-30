@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import MaterialCommunityIcons from "@/components/Icon";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppointmentCard } from "@/components/AppointmentCard";
@@ -51,6 +51,7 @@ function pastStatus(status: string) {
 export function AppointmentsScreen() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editNotes, setEditNotes] = useState("");
@@ -86,6 +87,11 @@ export function AppointmentsScreen() {
       setIsLoading(false);
     }
   }, [isCoach]);
+
+  const refreshAppointments = useCallback(async () => {
+    setIsRefreshing(true);
+    try { await loadAppointments(); await loadGoogleStatus(); } finally { setIsRefreshing(false); }
+  }, [loadAppointments, loadGoogleStatus]);
 
   const loadGoogleStatus = useCallback(async () => {
     try {
@@ -346,6 +352,7 @@ export function AppointmentsScreen() {
     <>
     <SectionList
       className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`}
+      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAppointments} />}
       contentContainerClassName="px-5 pb-32 pt-6 tablet:px-10 tablet:pt-10"
       sections={sections}
       keyExtractor={(row) => row[0].id}

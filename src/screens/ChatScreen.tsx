@@ -204,7 +204,7 @@ export function ChatScreen() {
 
     const offMessage = onMessageNew((message) => {
       if (message.roomId !== room.id) return;
-      setMessages((current) => [...current, message]);
+      setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
       markSeen(room.id).catch(() => undefined);
     });
 
@@ -258,16 +258,17 @@ export function ChatScreen() {
     if (isSocketConnected()) {
       const ack = await sendSocketMessage(room.id, trimmed);
       if (ack.ok && ack.message) {
-        setMessages((current) => [...current, ack.message!]);
+        setMessages((current) => current.some((item) => item.id === ack.message!.id) ? current : [...current, ack.message!]);
         return;
       }
     }
 
     try {
       const message = await sendTextMessage(room.id, trimmed);
-      setMessages((current) => [...current, message]);
+      setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
     } catch {
-      // Best-effort — leave the draft cleared; the user can retype if this failed.
+      setDraft(trimmed);
+      notify("Message not sent", "Check your connection and try again.");
     }
   };
 
@@ -298,7 +299,7 @@ export function ChatScreen() {
 
     try {
       const message = await sendImageMessage(room.id, image);
-      setMessages((current) => [...current, message]);
+      setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
     } catch (error) {
       notify("Photo not sent", getAuthErrorMessage(error, "We couldn't send that photo. Please try again."));
     } finally {

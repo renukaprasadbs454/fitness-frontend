@@ -17,7 +17,7 @@ export function ProfileImagePicker({ uri, size = 112, onPress, onRemove }: Props
         className="items-center justify-center overflow-hidden bg-slate-100 shadow-soft shadow-slate-900/5"
       >
         {uri ? (
-          <RemoteImage uri={uri} fallbackIcon="account" style={{ height: size, width: size }} />
+          <RemoteImage uri={uri} fallbackIcon="account" style={{ height: size, width: size }} onPress={onPress} accessibilityLabel="View profile photo" />
         ) : (
           <MaterialCommunityIcons name="account" size={size * 0.42} color="#94A3B8" />
         )}

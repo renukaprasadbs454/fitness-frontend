@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -32,35 +32,34 @@ export function WorkoutsScreen() {
   const [customWorkouts, setCustomWorkouts] = useState<CustomWorkout[]>([]);
   const [assignedWorkouts, setAssignedWorkouts] = useState<AssignedWorkoutPlan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<AssignedWorkoutPlan | null>(null);
   const [editNote, setEditNote] = useState("");
   const [isSavingNote, setIsSavingNote] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      let cancelled = false;
-
-      Promise.all([
+  const loadWorkouts = useCallback(async () => {
+      const [{ items }, custom, assigned] = await Promise.all([
         getWorkouts().catch(() => ({ items: [] as WorkoutPlan[] })),
         getCustomWorkouts().catch(() => [] as CustomWorkout[]),
         getAssignedWorkouts().catch(() => [] as AssignedWorkoutPlan[])
-      ])
-        .then(([{ items }, custom, assigned]) => {
-          if (!cancelled) {
-            setWorkouts(items);
-            setCustomWorkouts(custom);
-            setAssignedWorkouts(assigned);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setIsLoading(false);
-        });
+      ]);
+      setWorkouts(items);
+      setCustomWorkouts(custom);
+      setAssignedWorkouts(assigned);
+  }, []);
 
-      return () => {
-        cancelled = true;
-      };
-    }, [])
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void loadWorkouts().catch(() => undefined).finally(() => { if (!cancelled) setIsLoading(false); });
+      return () => { cancelled = true; };
+    }, [loadWorkouts])
   );
+
+  const refreshWorkouts = useCallback(async () => {
+    setIsRefreshing(true);
+    try { await loadWorkouts(); } finally { setIsRefreshing(false); }
+  }, [loadWorkouts]);
 
   const handleDeleteAssigned = (item: AssignedWorkoutPlan) => {
     confirmAction(
@@ -105,6 +104,7 @@ export function WorkoutsScreen() {
       <FlatList
       className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`}
       contentContainerClassName="px-5 pb-32 pt-5"
+      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshWorkouts} />}
       data={workouts}
       keyExtractor={(item) => item.id}
       windowSize={7}

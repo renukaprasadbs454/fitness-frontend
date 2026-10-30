@@ -183,24 +183,22 @@ export const useAppStore = create<AppState>((set, get) => ({
       const session = await restoreAuthSession();
 
       if (session) {
-        // Refresh assignment/role on restore so admin coach swaps take effect
-        // without requiring users to sign out. Keep startup resilient offline.
-        let restoredUser = session.user ?? null;
-        if (restoredUser?.id) {
-          try {
-            restoredUser = await getMe();
-            session.user = restoredUser;
-            await saveAuthSession(session);
-          } catch {
-            // Cached user data remains usable if the API is temporarily offline.
-          }
-        }
+        const restoredUser = session.user ?? null;
         set((state) => ({
           ...resolveAuthState(session),
           authSession: session,
           authUser: restoredUser,
           profile: mapUserToProfile(restoredUser, state.profile, isSameUser(state.authUser, restoredUser))
         }));
+
+        // Show the cached session immediately; refresh the assignment/role in the background.
+        if (restoredUser?.id) {
+          void getMe().then(async (freshUser) => {
+            session.user = freshUser;
+            await saveAuthSession(session);
+            set((state) => ({ authUser: freshUser, profile: mapUserToProfile(freshUser, state.profile, isSameUser(state.authUser, freshUser)) }));
+          }).catch(() => undefined);
+        }
 
         return "MainTabs";
       }

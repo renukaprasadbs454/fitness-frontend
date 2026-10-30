@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { AppState, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CompositeNavigationProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -74,6 +74,15 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
   const profileName = useAppStore((state) => state.profile.name);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoadingAppointments, setIsLoadingAppointments] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const refreshDashboard = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const { items } = await getAppointments();
+      setAppointments(items);
+    } finally { setIsRefreshing(false); }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,7 +107,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
   ];
 
   return (
-    <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
+    <ScrollView refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshDashboard} />} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <DashboardHeader onPressNotifications={() => navigation.navigate("Notifications")} />
 
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
@@ -156,6 +165,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   // The hero ring is today's progress toward a 10,000-step day (it was a fixed 82%).
   const progressPercentage = Math.min(100, Math.round((todaySteps / DAILY_STEP_GOAL) * 100));
   const setTodaySteps = useAppStore((state) => state.setTodaySteps);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [report, setReport] = useState<ActivityReport>();
   const [latestBmi, setLatestBmi] = useState<BmiLog>();
@@ -172,6 +182,24 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
     },
     [setTodaySteps]
   );
+
+  const refreshDashboard = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const [activity, bmi, upcomingItems, recommended] = await Promise.all([
+        getActivityReport({ range: "weekly" }),
+        getBmiHistory({ limit: 1 }),
+        getUpcoming(),
+        getRecommendedWorkouts()
+      ]);
+      setReport(activity);
+      setLatestBmi(bmi.items[0]);
+      setUpcoming(upcomingItems.find((item) => item.type === "APPOINTMENT") ?? upcomingItems[0]);
+      setRecommendedPlan(recommended.plans[0]);
+      await loadTodaySteps(false);
+    } catch { /* retain cached values when a refresh is temporarily offline */ }
+    finally { setIsRefreshing(false); }
+  }, [loadTodaySteps]);
 
   useFocusEffect(
     useCallback(() => {
@@ -197,7 +225,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
 
   return (
     <View className="flex-1 bg-background">
-    <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
+    <ScrollView refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshDashboard} />} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <DashboardHeader onPressNotifications={() => navigation.navigate("Notifications")} />
       <LinearGradient colors={gradients.hero} className="rounded-[34px] px-6 py-6 shadow-card shadow-slate-950/15">
         <View className="flex-row items-start justify-between">

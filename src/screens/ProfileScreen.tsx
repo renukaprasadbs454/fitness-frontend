@@ -1,4 +1,4 @@
-import { ScrollView, Pressable, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialCommunityIcons from "@/components/Icon";
@@ -40,6 +40,7 @@ export function ProfileScreen() {
   const assignedCoach = useAppStore((state) => state.authUser?.assignedCoach as { id: string; user?: { fullName?: string } } | null | undefined);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [coachProfile, setCoachProfile] = useState<Coach>();
+  const [isRefreshing, setIsRefreshing] = useState(false);
   // Real numbers only: completed coaching sessions and days with logged activity this month.
   const [stats, setStats] = useState<{ sessions: number | null; activeDays: number | null }>({ sessions: null, activeDays: null });
 
@@ -60,6 +61,18 @@ export function ProfileScreen() {
     }, [refreshProfile, isCoach])
   );
 
+  const refreshProfileData = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshProfile();
+      if (isCoach) setCoachProfile(await getMyCoachProfile());
+      else {
+        const [completed, activity] = await Promise.all([getAppointments({ status: "COMPLETED", limit: 1 }), getActivityReport({ range: "monthly" })]);
+        setStats({ sessions: completed.meta?.total ?? completed.items.length, activeDays: activity.daysLogged });
+      }
+    } finally { setIsRefreshing(false); }
+  }, [refreshProfile, isCoach]);
+
   const settings = isCoach ? coachSettings : userSettings;
   const achievements = [
     stats.sessions ? `${stats.sessions} coaching session${stats.sessions === 1 ? "" : "s"} completed` : null,
@@ -67,7 +80,7 @@ export function ProfileScreen() {
   ].filter((item): item is string => Boolean(item));
 
   return (
-    <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
+    <ScrollView refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshProfileData} />} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
       <Text className="mb-6 text-3xl font-bold tracking-tight text-text">Profile</Text>
       {isCoach ? (
         <CoachProfileCard

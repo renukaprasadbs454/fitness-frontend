@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Image } from "expo-image";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -57,6 +58,7 @@ export function EditProfileScreen() {
   const [formError, setFormError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
   const [isRemovingImage, setIsRemovingImage] = useState(false);
+  const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
 
   const selectedGoals = useMemo(() => new Set(fitnessGoals), [fitnessGoals]);
 
@@ -198,7 +200,7 @@ export function EditProfileScreen() {
 
         <View className="rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
           <View className="mb-6 items-center">
-            <ProfileImagePicker uri={profileImageUri} onPress={handlePickProfileImage} onRemove={handleRemoveProfileImage} />
+            <ProfileImagePicker uri={profileImageUri} onPress={() => profileImageUri ? setIsImagePreviewOpen(true) : handlePickProfileImage()} onRemove={handleRemoveProfileImage} />
             {pickedImage && profileImageUri === pickedImage.uri ? (
               <Text className="mt-3 text-center text-xs text-muted">New photo selected. Tap Save Changes to upload it.</Text>
             ) : null}
@@ -298,6 +300,11 @@ export function EditProfileScreen() {
           <PrimaryButton title="Save Changes" onPress={handleSaveChanges} loading={isSaving} disabled={isRemovingImage} />
         </View>
       </ScrollView>
+      <Modal visible={isImagePreviewOpen && Boolean(profileImageUri)} transparent animationType="fade" onRequestClose={() => setIsImagePreviewOpen(false)}>
+        <Pressable onPress={() => setIsImagePreviewOpen(false)} className="flex-1 items-center justify-center bg-black/90 px-5">
+          {profileImageUri ? <Image source={{ uri: profileImageUri }} contentFit="contain" style={{ width: "100%", height: "80%" }} /> : null}
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }

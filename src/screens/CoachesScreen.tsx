@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -28,6 +28,7 @@ export function CoachesScreen() {
   const [coaches, setCoaches] = useState<Coach[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string>();
 
   useFocusEffect(
@@ -46,6 +47,19 @@ export function CoachesScreen() {
         .catch(() => undefined);
     }, [refreshProfile])
   );
+
+  const refreshCoaches = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const [{ items }, favorites, appointments] = await Promise.all([
+        getCoaches({ limit: 100 }), getFavoriteCoachIds().catch(() => [] as string[]), getAppointments({ limit: 100 }).catch(() => ({ items: [] }))
+      ]);
+      setCoaches(items);
+      setFavoriteIds(favorites);
+      setBookedCoachIds([...new Set(appointments.items.filter((item) => item.status !== "CANCELLED").map((item) => item.coachId))]);
+      await refreshProfile();
+    } finally { setIsRefreshing(false); }
+  }, [refreshProfile]);
 
   const myCoachIds = useMemo(
     () => new Set([...bookedCoachIds, ...(assignedCoachId ? [assignedCoachId] : [])]),
@@ -84,7 +98,7 @@ export function CoachesScreen() {
   return (
     <View className="flex-1 bg-background">
       <BackButton />
-      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-10 pt-2">
+      <ScrollView refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshCoaches} />} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-10 pt-2">
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Coaches</Text>
         <Text className="mb-4 text-sm leading-6 text-muted">Your coaches are the ones you have booked or been assigned. Browse everyone under "All coaches", and tap the star to keep a coach in your favourites.</Text>
         <View className="mb-4 flex-row flex-wrap">

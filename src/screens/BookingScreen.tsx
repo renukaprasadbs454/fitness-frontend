@@ -102,6 +102,8 @@ export function BookingScreen() {
   const [selectedSlot, setSelectedSlot] = useState<TimeSlotOption>();
   const [duration, setDuration] = useState(durations[0]);
   const [isLoadingCoaches, setIsLoadingCoaches] = useState(true);
+  const [loadingCoachId, setLoadingCoachId] = useState<string>();
+  const [coachDetails, setCoachDetails] = useState<Coach>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -136,10 +138,17 @@ export function BookingScreen() {
   useEffect(() => {
     if (!coachId) return;
     setSelectedSlot(undefined);
+    setLoadingCoachId(coachId);
     getCoachAvailability(coachId)
-      .then(setAvailability)
+      .then((items) => setAvailability(items))
       .catch(() => setAvailability([]));
-  }, [coachId]);
+    const selected = coaches.find((coach) => coach.id === coachId);
+    if (selected) { setCoachDetails(selected); setLoadingCoachId(undefined); }
+    else getCoaches({ limit: 100 }).then(({ items }) => {
+      const coach = items.find((item) => item.id === coachId);
+      if (coach) setCoachDetails(coach);
+    }).catch(() => undefined).finally(() => setLoadingCoachId(undefined));
+  }, [coachId, coaches]);
 
   const slotsForDay = availability.filter((slot) => slot.isActive && slot.dayOfWeek === dayOfWeek);
   const timeSlots = useMemo(() => buildTimeSlots(slotsForDay, duration), [slotsForDay, duration]);
@@ -195,9 +204,14 @@ export function BookingScreen() {
           {isLoadingCoaches ? <ActivityIndicator color="#2563EB" /> : null}
           {orderedCoaches.map((c) => (
             <Animated.View key={c.id} layout={LinearTransition.duration(350)}>
-            <Pressable onPress={() => setCoachId(c.id)} className={`mb-2 rounded-lg p-3 ${coachId === c.id ? "bg-primary" : "bg-slate-100"}`}>
+            <Pressable onPress={() => setCoachId(c.id)} className={`mb-2 rounded-2xl p-4 ${coachId === c.id ? "bg-primary" : "bg-slate-100"}`}>
               <View className="flex-row items-center justify-between">
-                <Text className={`flex-1 ${coachId === c.id ? "text-white" : "text-slate-800"}`}>{c.user.fullName}</Text>
+                <View className="flex-1 pr-3">
+                  <Text className={`text-base font-semibold ${coachId === c.id ? "text-white" : "text-slate-900"}`}>{c.user.fullName}</Text>
+                  {c.bio ? <Text className={`mt-1 text-sm leading-5 ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.bio}</Text> : null}
+                  {c.specialties?.length ? <Text className={`mt-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.specialties.join(" · ")}</Text> : null}
+                  {c.experienceYears != null ? <Text className={`mt-1 text-xs ${coachId === c.id ? "text-blue-100" : "text-slate-500"}`}>{c.experienceYears} years experience</Text> : null}
+                </View>
                 <Pressable
                   onPress={() => toggleFavorite(c.id)}
                   hitSlop={10}
@@ -217,6 +231,15 @@ export function BookingScreen() {
           ))}
           {!isLoadingCoaches && coaches.length === 0 ? <Text className="text-sm text-slate-500">No coaches available yet.</Text> : null}
         </View>
+
+        {coachDetails ? (
+          <View className="mb-5 rounded-[24px] border border-slate-100 bg-white p-5 shadow-soft shadow-slate-900/5">
+            <Text className="text-lg font-bold text-slate-900">{coachDetails.user.fullName}</Text>
+            {coachDetails.bio ? <Text className="mt-2 text-sm leading-6 text-slate-600">{coachDetails.bio}</Text> : <Text className="mt-2 text-sm text-slate-500">Coach profile</Text>}
+            {coachDetails.specialties?.length ? <Text className="mt-3 text-sm font-semibold text-primary">{coachDetails.specialties.join(" · ")}</Text> : null}
+            {coachDetails.experienceYears != null ? <Text className="mt-2 text-sm text-slate-600">{coachDetails.experienceYears} years experience</Text> : null}
+          </View>
+        ) : loadingCoachId ? <ActivityIndicator className="mb-4" color="#2563EB" /> : null}
 
         <SectionHeader title="Session Type" />
         <View className="mb-4 rounded-[20px] bg-white p-4">

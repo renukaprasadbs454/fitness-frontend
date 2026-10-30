@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import MaterialCommunityIcons from "@/components/Icon";
@@ -21,6 +22,20 @@ const MEAL_TILES = [
   { title: "Meal 01", subtitle: "Breakfast suggestion", icon: "food-croissant" as const, bg: "#FFF7ED", color: "#D97706" },
   { title: "Meal 02", subtitle: "Lunch suggestion", icon: "food-drumstick" as const, bg: "#F0FDF4", color: "#16A34A" }
 ];
+const workoutSessionKey = (workoutId: string) => `fitnerve.workout.session.${workoutId}`;
+
+function readWorkoutSession(workoutId: string): { startedAt: number; completedExercises: Record<string, boolean> } | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(workoutSessionKey(workoutId));
+    if (!raw) return null;
+    const session = JSON.parse(raw) as { startedAt?: number; completedExercises?: Record<string, boolean> };
+    return typeof session.startedAt === "number" ? { startedAt: session.startedAt, completedExercises: session.completedExercises ?? {} } : null;
+  } catch { return null; }
+}
+
+function saveWorkoutSession(workoutId: string, startedAt: number, completedExercises: Record<string, boolean>) {
+  try { globalThis.localStorage?.setItem(workoutSessionKey(workoutId), JSON.stringify({ startedAt, completedExercises })); } catch { /* storage can be unavailable */ }
+}
 
 type Route = RouteProp<RootStackParamList, "WorkoutDetails">;
 
@@ -52,6 +67,7 @@ export function WorkoutDetailsScreen() {
   const [sessionActive, setSessionActive] = useState(false);
   const [completedExercises, setCompletedExercises] = useState<Record<string, boolean>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [startedAt, setStartedAt] = useState<number>();
   const [isFinishing, setIsFinishing] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -80,11 +96,30 @@ export function WorkoutDetailsScreen() {
   }, [route.params.workoutId]);
 
   useEffect(() => {
-    if (sessionActive) {
-      intervalRef.current = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
-    }
+    if (sessionActive && startedAt) intervalRef.current = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => clearInterval(intervalRef.current);
-  }, [sessionActive]);
+  }, [sessionActive, startedAt]);
+
+  useEffect(() => {
+    const saved = readWorkoutSession(route.params.workoutId);
+    if (saved) {
+      setStartedAt(saved.startedAt);
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000)));
+      setCompletedExercises(saved.completedExercises);
+      setSessionActive(true);
+    }
+  }, [route.params.workoutId]);
+
+  useEffect(() => {
+    if (sessionActive && startedAt) saveWorkoutSession(route.params.workoutId, startedAt, completedExercises);
+  }, [sessionActive, startedAt, completedExercises, route.params.workoutId]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && startedAt) setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    });
+    return () => subscription.remove();
+  }, [startedAt]);
 
   const handleOpenVideo = () => {
     if (!workout) return;
@@ -93,6 +128,9 @@ export function WorkoutDetailsScreen() {
   };
 
   const handleStart = () => {
+    const start = Date.now();
+    setStartedAt(start);
+    saveWorkoutSession(route.params.workoutId, start, {});
     setSessionActive(true);
     setCompletedExercises({});
     setElapsedSeconds(0);
@@ -147,6 +185,8 @@ export function WorkoutDetailsScreen() {
     try {
       await completeWorkout(workout.id);
       clearInterval(intervalRef.current);
+      try { globalThis.localStorage?.removeItem(workoutSessionKey(workout.id)); } catch { /* storage can be unavailable */ }
+      setStartedAt(undefined);
       setSessionActive(false);
       setIsDone(true);
     } catch (err) {
@@ -308,7 +348,7 @@ export function WorkoutDetailsScreen() {
                     <InputField label="Available To" placeholder="HH:MM" value={availableTo} onChangeText={setAvailableTo} />
                   </View>
                 </View>
-                <View className="mt-3 flex-row">
+                <View className="mt-3 flex-col items-start">
                   <Pressable
                     onPress={() => {
                       setAvailabilitySaved(`Saved from ${availableFrom} to ${availableTo}`);
@@ -318,12 +358,12 @@ export function WorkoutDetailsScreen() {
                   >
                     <Text className="font-semibold text-white">Save Availability</Text>
                   </Pressable>
-                  {availabilitySaved ? <Text className="ml-3 self-center text-sm text-emerald-600">{availabilitySaved}</Text> : null}
+                  {availabilitySaved ? <Text className="mt-2 text-sm text-emerald-600">{availabilitySaved}</Text> : null}
                 </View>
               </View>
               {scheduleError ? <Text className="mb-3 px-2 text-sm text-orange-500">{scheduleError}</Text> : null}
               {scheduleSuccess ? <Text className="mb-3 px-2 text-sm text-emerald-600">{scheduleSuccess}</Text> : null}
-              <PrimaryButton title="Schedule Workout" onPress={handleSchedule} loading={isScheduling} />
+              <View className="mt-3"><PrimaryButton title="Schedule Workout" onPress={handleSchedule} loading={isScheduling} /></View>
             </View>
           ) : null}
 
