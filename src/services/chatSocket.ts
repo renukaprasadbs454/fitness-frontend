@@ -3,16 +3,18 @@ import { getApiOrigin } from "./apiClient";
 import type { ChatMessage } from "./chat.service";
 
 let socket: Socket | null = null;
+let socketToken: string | null = null;
+const joinedRoomIds = new Set<string>();
 
 export function connectChatSocket(accessToken: string): Socket {
-  if (socket && (socket.connected || socket.active)) {
+  if (socket && socketToken === accessToken && (socket.connected || socket.active)) {
     return socket;
   }
 
   socket?.removeAllListeners();
   socket?.disconnect();
 
-  socket = io(`${getApiOrigin()}/chat`, {
+  const createdSocket = io(`${getApiOrigin()}/chat`, {
     auth: { token: accessToken },
     transports: ["websocket", "polling"],
     reconnection: true,
@@ -20,16 +22,36 @@ export function connectChatSocket(accessToken: string): Socket {
     reconnectionDelay: 500,
     reconnectionDelayMax: 5000
   });
+  socket = createdSocket;
+  socketToken = accessToken;
+  createdSocket.on("connect", () => {
+    for (const roomId of joinedRoomIds) socket?.emit("room:join", { roomId });
+  });
+  createdSocket.on("connect_error", (error) => {
+    if (!/token/i.test(error.message)) return;
+    void import("@/services/httpClient").then(({ refreshAccessTokenForLiveConnection }) => refreshAccessTokenForLiveConnection())
+      .then((freshToken) => {
+        if (freshToken && socket === createdSocket) {
+          socketToken = freshToken;
+          createdSocket.auth = { token: freshToken };
+          createdSocket.disconnect();
+          createdSocket.connect();
+        }
+      })
+      .catch(() => undefined);
+  });
 
   return socket;
 }
 
 export function joinRoom(roomId: string) {
+  joinedRoomIds.add(roomId);
   if (socket?.connected) socket.emit("room:join", { roomId });
   else socket?.once("connect", () => socket?.emit("room:join", { roomId }));
 }
 
 export function leaveRoom(roomId: string) {
+  joinedRoomIds.delete(roomId);
   socket?.emit("room:leave", { roomId });
 }
 
@@ -85,4 +107,6 @@ export function isSocketConnected() {
 export function disconnectChatSocket() {
   socket?.disconnect();
   socket = null;
+  socketToken = null;
+  joinedRoomIds.clear();
 }

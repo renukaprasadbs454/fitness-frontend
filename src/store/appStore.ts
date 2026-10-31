@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { buildGoalSummary } from "@/constants/profile";
+import { buildGoalSummary, LEGACY_FITNESS_GOAL_LABEL } from "@/constants/profile";
 import {
   getAuthErrorMessage,
   loginWithPassword,
@@ -119,6 +119,8 @@ type ServerProfile = {
   weightKg?: number | string | null;
   heightCm?: number | string | null;
   gender?: string | null;
+  goal?: string | null;
+  fitnessGoals?: string[] | null;
 };
 
 function mapUserToProfile(user: AuthUser | null | undefined, cachedProfile: Profile, sameUser: boolean): Profile {
@@ -132,7 +134,13 @@ function mapUserToProfile(user: AuthUser | null | undefined, cachedProfile: Prof
   // the user object itself, unlike fullName/email/role.
   const serverProfile = (user.profile && typeof user.profile === "object" ? (user.profile as ServerProfile) : {});
 
-  const fitnessGoals = Array.isArray(user.fitnessGoals) && user.fitnessGoals.length > 0 ? user.fitnessGoals : previousProfile.fitnessGoals;
+  const fitnessGoals = Array.isArray(serverProfile.fitnessGoals)
+    ? serverProfile.fitnessGoals
+    : Array.isArray(user.fitnessGoals)
+      ? user.fitnessGoals
+      : serverProfile.goal
+        ? [LEGACY_FITNESS_GOAL_LABEL[serverProfile.goal] ?? serverProfile.goal]
+        : previousProfile.fitnessGoals;
   const displayName = user.fullName ?? user.name;
   const genderLabel = typeof serverProfile.gender === "string" ? GENDER_ENUM_TO_LABEL[serverProfile.gender] ?? serverProfile.gender : undefined;
 

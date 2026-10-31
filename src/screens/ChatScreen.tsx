@@ -18,6 +18,7 @@ import {
   onMessageNew,
   onPresenceUpdate,
   onTyping,
+  leaveRoom,
   sendMessage as sendSocketMessage,
   sendTyping,
   isSocketConnected
@@ -25,6 +26,7 @@ import {
 import { pickImage } from "@/utils/imagePicker";
 import { RemoteImage } from "@/components/RemoteImage";
 import { getAuthErrorMessage } from "@/services/auth.service";
+import { markNotificationsByTypeRead } from "@/services/notification.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { confirmAction, notify } from "@/utils/alerts";
 
@@ -155,11 +157,13 @@ export function ChatScreen() {
       // subscription effect runs as soon as room state changes; previously
       // it ran before a socket existed and silently missed every event.
       if (accessToken) connectChatSocket(accessToken);
+      if (roomRef.current && roomRef.current.id !== activeRoom.id) leaveRoom(roomRef.current.id);
       setRoom(activeRoom);
       setIsOtherTyping(false);
 
       const { items } = await getMessages(activeRoom.id).catch(() => ({ items: [] as ChatMessage[] }));
       if (isCancelled()) return;
+      markNotificationsByTypeRead("COACH_MESSAGE").catch(() => undefined);
       setMessages(items);
       setIsLoading(false);
       markSeen(activeRoom.id).catch(() => undefined);

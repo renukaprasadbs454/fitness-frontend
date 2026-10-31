@@ -24,6 +24,7 @@ const TYPE_ICON: Record<NotificationType, { icon: keyof typeof MaterialCommunity
   WORKOUT_REMINDER: { icon: "run-fast", bg: "bg-orange-50", color: "#F97316" },
   WORKOUT_ASSIGNED: { icon: "dumbbell", bg: "bg-violet-50", color: "#7C3AED" },
   APPOINTMENT_REMINDER: { icon: "calendar-clock", bg: "bg-sky-50", color: "#0EA5E9" },
+  APPOINTMENT_CHANGED: { icon: "calendar-edit", bg: "bg-amber-50", color: "#D97706" },
   COACH_MESSAGE: { icon: "chat-processing-outline", bg: "bg-emerald-50", color: "#22C55E" },
   ANNOUNCEMENT: { icon: "bullhorn-outline", bg: "bg-amber-50", color: "#D97706" },
   SYSTEM: { icon: "cog-outline", bg: "bg-slate-100", color: "#64748B" }

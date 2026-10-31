@@ -10,7 +10,8 @@ export type UpdateProfilePayload = {
   weightKg?: number;
   age?: number;
   gender?: "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY";
-  goal?: "WEIGHT_LOSS" | "MUSCLE_GAIN" | "STRENGTH" | "ENDURANCE" | "GENERAL_FITNESS" | "REHAB";
+  goal?: "WEIGHT_LOSS" | "MUSCLE_GAIN" | "STRENGTH" | "ENDURANCE" | "GENERAL_FITNESS" | "REHAB" | null;
+  fitnessGoals?: string[];
 };
 
 export async function getMe(): Promise<AuthUser> {

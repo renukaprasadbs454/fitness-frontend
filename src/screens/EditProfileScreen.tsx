@@ -9,7 +9,7 @@ import { GoalChip } from "@/components/GoalChip";
 import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProfileImagePicker } from "@/components/ProfileImagePicker";
-import { FITNESS_GOAL_OPTIONS, GENDER_OPTIONS } from "@/constants/profile";
+import { FITNESS_GOAL_OPTIONS, GENDER_OPTIONS, toLegacyFitnessGoal } from "@/constants/profile";
 import { useAppStore } from "@/store/appStore";
 import { RootStackParamList } from "@/types/navigation";
 import { pickImage, type PickedImage } from "@/utils/imagePicker";
@@ -165,7 +165,9 @@ export function EditProfileScreen() {
         age: Number(age),
         weightKg: Number(weight),
         heightCm: Number(height),
-        gender: GENDER_TO_ENUM[gender as (typeof GENDER_OPTIONS)[number]] ?? "PREFER_NOT_TO_SAY"
+        gender: GENDER_TO_ENUM[gender as (typeof GENDER_OPTIONS)[number]] ?? "PREFER_NOT_TO_SAY",
+        fitnessGoals,
+        goal: toLegacyFitnessGoal(fitnessGoals)
       });
 
       if (uploadedImageUrl) {

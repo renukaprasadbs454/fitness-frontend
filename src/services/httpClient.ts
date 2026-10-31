@@ -57,6 +57,10 @@ async function refreshAccessTokenOnce(): Promise<string | null> {
   return refreshPromise;
 }
 
+export async function refreshAccessTokenForLiveConnection(): Promise<string | null> {
+  return refreshAccessTokenOnce();
+}
+
 async function forceLocalLogout() {
   const useAppStore = await getStore();
   await clearAuthSession();
