@@ -1,4 +1,4 @@
-import { BulletList, DocumentPage, Paragraph, PUBLIC_LINKS, Section, SUPPORT_EMAIL, WebLink } from "./PublicLayout";
+import { BulletList, DocumentPage, OFFICIAL_EMAIL, Paragraph, PUBLIC_LINKS, Section, WebLink } from "./PublicLayout";
 
 const LAST_UPDATED = "September 19, 2026";
 
@@ -149,9 +149,9 @@ export function TermsPage() {
 
       <Section title="15. Contact">
         <Paragraph>
-          Questions about these Terms? Email{" "}
-          <WebLink href={`mailto:${SUPPORT_EMAIL}`} className="text-base font-semibold text-primary">
-            {SUPPORT_EMAIL}
+          Questions about these Terms or other FitNerve communications? Email{" "}
+          <WebLink href={`mailto:${OFFICIAL_EMAIL}`} className="text-base font-semibold text-primary">
+            {OFFICIAL_EMAIL}
           </WebLink>
           .
         </Paragraph>

@@ -84,6 +84,8 @@ export function BookingScreen() {
     () => [...coaches].sort((a, b) => Number(favoriteIds.includes(b.id)) - Number(favoriteIds.includes(a.id))),
     [coaches, favoriteIds]
   );
+  const assignedCoach = coaches.find((coach) => coach.id === assignedCoachId);
+  const otherCoaches = orderedCoaches.filter((coach) => coach.id !== assignedCoachId);
 
   // Star or unstar a coach right from the picker; the star flips immediately and rolls back on failure.
   const toggleFavorite = async (id: string) => {
@@ -102,8 +104,6 @@ export function BookingScreen() {
   const [selectedSlot, setSelectedSlot] = useState<TimeSlotOption>();
   const [duration, setDuration] = useState(durations[0]);
   const [isLoadingCoaches, setIsLoadingCoaches] = useState(true);
-  const [loadingCoachId, setLoadingCoachId] = useState<string>();
-  const [coachDetails, setCoachDetails] = useState<Coach>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -134,17 +134,10 @@ export function BookingScreen() {
   useEffect(() => {
     if (!coachId) return;
     setSelectedSlot(undefined);
-    setLoadingCoachId(coachId);
     getCoachAvailability(coachId)
       .then((items) => setAvailability(items))
       .catch(() => setAvailability([]));
-    const selected = coaches.find((coach) => coach.id === coachId);
-    if (selected) { setCoachDetails(selected); setLoadingCoachId(undefined); }
-    else getCoaches({ limit: 100 }).then(({ items }) => {
-      const coach = items.find((item) => item.id === coachId);
-      if (coach) setCoachDetails(coach);
-    }).catch(() => undefined).finally(() => setLoadingCoachId(undefined));
-  }, [coachId, coaches]);
+  }, [coachId]);
 
   const slotsForDay = availability.filter((slot) => slot.isActive && slot.dayOfWeek === dayOfWeek);
   const timeSlots = useMemo(() => buildTimeSlots(slotsForDay, duration), [slotsForDay, duration]);
@@ -188,6 +181,54 @@ export function BookingScreen() {
     }
   }
 
+  const renderCoachCard = (c: Coach) => (
+    <Animated.View key={c.id} layout={LinearTransition.duration(350)}>
+      <View className={`mb-3 rounded-2xl border border-slate-100 p-4 ${coachId === c.id ? "bg-primary" : "bg-slate-50"} ${assignedCoachId && assignedCoachId !== c.id ? "opacity-70" : ""}`}>
+        <View className="flex-row items-center">
+          <Pressable
+            onPress={() => { if (!assignedCoachId) setCoachId(c.id); }}
+            disabled={Boolean(assignedCoachId && assignedCoachId !== c.id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: coachId === c.id, disabled: Boolean(assignedCoachId && assignedCoachId !== c.id) }}
+            accessibilityLabel={`${c.user.fullName}${assignedCoachId === c.id ? ", your assigned coach" : ""}${coachId === c.id ? ", selected for booking" : ""}`}
+            className="flex-1 flex-row flex-wrap items-center"
+          >
+            <Text className={`text-base font-semibold ${coachId === c.id ? "text-white" : "text-slate-900"}`}>{c.user.fullName}</Text>
+            {assignedCoachId === c.id ? <Text className={`ml-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-primary"}`}>Your coach</Text> : null}
+          </Pressable>
+          <Pressable
+            onPress={() => navigation.navigate("CoachDetail", { coachId: c.id })}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${c.user.fullName}'s full profile`}
+            className="ml-2 h-9 w-9 items-center justify-center rounded-full"
+          >
+            <MaterialCommunityIcons name="eye-outline" size={20} color={coachId === c.id ? "#DBEAFE" : "#2563EB"} />
+          </Pressable>
+          <Pressable
+            onPress={() => toggleFavorite(c.id)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={favoriteIds.includes(c.id) ? `Remove ${c.user.fullName} from favourites` : `Add ${c.user.fullName} to favourites`}
+            className="ml-1 h-9 w-9 items-center justify-center rounded-full"
+          >
+            <MaterialCommunityIcons name={favoriteIds.includes(c.id) ? "star" : "star-outline"} size={20} color={favoriteIds.includes(c.id) ? "#F59E0B" : coachId === c.id ? "#DBEAFE" : "#94A3B8"} />
+          </Pressable>
+        </View>
+        <Pressable
+          onPress={() => { if (!assignedCoachId) setCoachId(c.id); }}
+          disabled={Boolean(assignedCoachId && assignedCoachId !== c.id)}
+          accessibilityRole="button"
+          className="mt-1"
+        >
+          {c.bio ? <Text numberOfLines={2} className={`text-sm leading-5 ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.bio}</Text> : null}
+          {c.specialties?.length ? <Text className={`mt-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.specialties.join(" · ")}</Text> : null}
+          {c.experienceYears != null ? <Text className={`mt-1 text-xs ${coachId === c.id ? "text-blue-100" : "text-slate-500"}`}>{c.experienceYears} years experience</Text> : null}
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
@@ -198,54 +239,10 @@ export function BookingScreen() {
         <SectionHeader title="Coach" subtitle="Tap the star to add a coach to your favourites" />
         <View className="mb-4 rounded-[20px] bg-white p-4">
           {isLoadingCoaches ? <ActivityIndicator color="#2563EB" /> : null}
-          {orderedCoaches.map((c) => (
-            <Animated.View key={c.id} layout={LinearTransition.duration(350)}>
-              <View className="mb-3 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
-                <Pressable
-                  onPress={() => { if (!assignedCoachId) setCoachId(c.id); }}
-                  disabled={Boolean(assignedCoachId && assignedCoachId !== c.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: coachId === c.id, disabled: Boolean(assignedCoachId && assignedCoachId !== c.id) }}
-                  accessibilityLabel={`${c.user.fullName}${assignedCoachId === c.id ? ", your assigned coach" : ""}${coachId === c.id ? ", selected for booking" : ""}`}
-                  className={`p-4 ${coachId === c.id ? "bg-primary" : "bg-slate-50"} ${assignedCoachId && assignedCoachId !== c.id ? "opacity-70" : ""}`}
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-1 pr-3">
-                      <View className="flex-row flex-wrap items-center">
-                        <Text className={`text-base font-semibold ${coachId === c.id ? "text-white" : "text-slate-900"}`}>{c.user.fullName}</Text>
-                        {assignedCoachId === c.id ? <Text className={`ml-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-primary"}`}>Your coach</Text> : null}
-                      </View>
-                      {c.bio ? <Text numberOfLines={2} className={`mt-1 text-sm leading-5 ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.bio}</Text> : null}
-                      {c.specialties?.length ? <Text className={`mt-2 text-xs font-semibold ${coachId === c.id ? "text-blue-100" : "text-slate-600"}`}>{c.specialties.join(" · ")}</Text> : null}
-                      {c.experienceYears != null ? <Text className={`mt-1 text-xs ${coachId === c.id ? "text-blue-100" : "text-slate-500"}`}>{c.experienceYears} years experience</Text> : null}
-                    </View>
-                    {coachId === c.id ? <MaterialCommunityIcons name="check-circle" size={22} color="#FFFFFF" /> : null}
-                  </View>
-                </Pressable>
-                <View className="flex-row items-center justify-between border-t border-slate-200 bg-white px-4 py-2">
-                  <Pressable
-                    onPress={() => navigation.navigate("CoachDetail", { coachId: c.id })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${c.user.fullName}'s full profile`}
-                    className="flex-row items-center py-2 pr-4"
-                  >
-                    <Text className="text-sm font-semibold text-primary">View full profile</Text>
-                    <MaterialCommunityIcons name="open-in-new" size={16} color="#2563EB" style={{ marginLeft: 5 }} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => toggleFavorite(c.id)}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={favoriteIds.includes(c.id) ? `Remove ${c.user.fullName} from favourites` : `Add ${c.user.fullName} to favourites`}
-                    className="flex-row items-center py-2 pl-4"
-                  >
-                    <MaterialCommunityIcons name={favoriteIds.includes(c.id) ? "star" : "star-outline"} size={19} color={favoriteIds.includes(c.id) ? "#F59E0B" : "#94A3B8"} />
-                    <Text className="ml-1.5 text-xs text-slate-500">{favoriteIds.includes(c.id) ? "Saved" : "Favourite"}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </Animated.View>
-          ))}
+          {assignedCoach ? <Text className="mb-2 mt-1 text-xs font-bold uppercase tracking-wider text-primary">Your assigned coach</Text> : null}
+          {assignedCoach ? renderCoachCard(assignedCoach) : null}
+          {assignedCoach && otherCoaches.length > 0 ? <Text className="mb-2 mt-2 text-xs font-bold uppercase tracking-wider text-slate-500">Other coaches</Text> : null}
+          {(assignedCoach ? otherCoaches : orderedCoaches).map(renderCoachCard)}
           {!isLoadingCoaches && coaches.length === 0 ? <Text className="text-sm text-slate-500">No coaches available yet.</Text> : null}
         </View>
         {assignedCoachId ? (
@@ -255,15 +252,6 @@ export function BookingScreen() {
             </Text>
           </Pressable>
         ) : null}
-
-        {coachDetails ? (
-          <View className="mb-5 rounded-[24px] border border-slate-100 bg-white p-5 shadow-soft shadow-slate-900/5">
-            <Text className="text-lg font-bold text-slate-900">{coachDetails.user.fullName}</Text>
-            {coachDetails.bio ? <Text className="mt-2 text-sm leading-6 text-slate-600">{coachDetails.bio}</Text> : <Text className="mt-2 text-sm text-slate-500">Coach profile</Text>}
-            {coachDetails.specialties?.length ? <Text className="mt-3 text-sm font-semibold text-primary">{coachDetails.specialties.join(" · ")}</Text> : null}
-            {coachDetails.experienceYears != null ? <Text className="mt-2 text-sm text-slate-600">{coachDetails.experienceYears} years experience</Text> : null}
-          </View>
-        ) : loadingCoachId ? <ActivityIndicator className="mb-4" color="#2563EB" /> : null}
 
         <SectionHeader title="Session Type" />
         <View className="mb-4 rounded-[20px] bg-white p-4">

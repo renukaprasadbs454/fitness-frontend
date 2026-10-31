@@ -1,11 +1,12 @@
 import type { ComponentType, ReactNode } from "react";
 import { Image, ScrollView, Text, View, useWindowDimensions, type TextProps } from "react-native";
+import { OFFICIAL_EMAIL, SUPPORT_EMAIL } from "@/constants/contact";
 
 // Shared chrome for the public (unauthenticated) web pages: "/", "/privacy-policy"
 // and "/terms". These pages only ever render on web (see App.tsx), outside the
 // NavigationContainer, so navigation between them is plain anchor links.
 
-export const SUPPORT_EMAIL = "support@fitnerve.app";
+export { OFFICIAL_EMAIL, SUPPORT_EMAIL };
 export const APP_PATH = "/app";
 export const PUBLIC_LINKS = {
   home: "/",
@@ -116,8 +117,11 @@ function Footer() {
             Terms of Service
           </WebLink>
           <Text className="mr-2 text-sm text-muted">|</Text>
-          <WebLink href={`mailto:${SUPPORT_EMAIL}`} className="text-sm font-semibold text-primary">
-            {SUPPORT_EMAIL}
+          <WebLink href={`mailto:${SUPPORT_EMAIL}`} className="mr-4 text-sm font-semibold text-primary">
+            Support: {SUPPORT_EMAIL}
+          </WebLink>
+          <WebLink href={`mailto:${OFFICIAL_EMAIL}`} className="text-sm font-semibold text-primary">
+            General: {OFFICIAL_EMAIL}
           </WebLink>
         </View>
         <Text className="mt-4 text-xs text-muted">© {new Date().getFullYear()} FitNerve. All rights reserved.</Text>

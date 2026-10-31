@@ -88,11 +88,6 @@ export function AppointmentsScreen() {
     }
   }, [isCoach]);
 
-  const refreshAppointments = useCallback(async () => {
-    setIsRefreshing(true);
-    try { await loadAppointments(); await loadGoogleStatus(); } finally { setIsRefreshing(false); }
-  }, [loadAppointments, loadGoogleStatus]);
-
   const loadGoogleStatus = useCallback(async () => {
     try {
       setGoogleStatus(await getGoogleCalendarStatus());
@@ -102,6 +97,11 @@ export function AppointmentsScreen() {
       setGoogleStatus(null);
     }
   }, []);
+
+  const refreshAppointments = useCallback(async () => {
+    setIsRefreshing(true);
+    try { await loadAppointments(); await loadGoogleStatus(); } finally { setIsRefreshing(false); }
+  }, [loadAppointments, loadGoogleStatus]);
 
   useFocusEffect(
     useCallback(() => {

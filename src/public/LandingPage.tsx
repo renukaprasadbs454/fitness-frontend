@@ -2,7 +2,7 @@ import { Image, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialCommunityIcons from "@/components/Icon";
 import { gradients } from "@/theme/gradients";
-import { APP_PATH, BulletList, Heading, Paragraph, PUBLIC_LINKS, PublicLayout, SUPPORT_EMAIL, WebLink, useIsWide } from "./PublicLayout";
+import { APP_PATH, BulletList, Heading, OFFICIAL_EMAIL, Paragraph, PUBLIC_LINKS, PublicLayout, WebLink, useIsWide } from "./PublicLayout";
 
 // Every feature listed here exists in the app today (src/screens + src/services).
 // Keep this list honest — Google's reviewers compare it against the product.
@@ -149,9 +149,9 @@ export function LandingPage() {
             </Heading>
             <Text className="mt-2 text-base leading-7 text-slate-300">
               FitNerve is available as an Android app and on the web. Creating an account requires only a name, email address, phone number and
-              password. Questions? Email{" "}
-              <WebLink href={`mailto:${SUPPORT_EMAIL}`} className="text-base font-semibold text-accent">
-                {SUPPORT_EMAIL}
+              password. General questions? Email{" "}
+              <WebLink href={`mailto:${OFFICIAL_EMAIL}`} className="text-base font-semibold text-accent">
+                {OFFICIAL_EMAIL}
               </WebLink>
               .
             </Text>

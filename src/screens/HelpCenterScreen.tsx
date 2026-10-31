@@ -19,8 +19,7 @@ import {
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { notify } from "@/utils/alerts";
-
-const SUPPORT_EMAIL = "support@fitnerve.app";
+import { OFFICIAL_EMAIL, SUPPORT_EMAIL } from "@/constants/contact";
 
 type Faq = { question: string; answer: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; color: string };
 
@@ -279,6 +278,19 @@ export function HelpCenterScreen() {
           <View>
             <Text className="text-sm font-semibold text-slate-900">Email Support</Text>
             <Text className="mt-1 text-sm text-slate-500">{SUPPORT_EMAIL}</Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => Linking.openURL(`mailto:${OFFICIAL_EMAIL}?subject=${encodeURIComponent("FitNerve General Inquiry")}`)}
+          className="mb-3 flex-row items-center rounded-[24px] bg-white p-4 shadow-soft shadow-slate-900/5"
+        >
+          <View className="mr-3 h-11 w-11 items-center justify-center rounded-[16px] bg-primary/10">
+            <MaterialCommunityIcons name="email-outline" size={20} color="#2563EB" />
+          </View>
+          <View>
+            <Text className="text-sm font-semibold text-slate-900">General Inquiries</Text>
+            <Text className="mt-1 text-sm text-slate-500">{OFFICIAL_EMAIL}</Text>
           </View>
         </Pressable>
 

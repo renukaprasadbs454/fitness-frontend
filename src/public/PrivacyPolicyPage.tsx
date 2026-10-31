@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { BulletList, DocumentPage, Paragraph, PUBLIC_LINKS, Section, SubSection, SUPPORT_EMAIL, WebLink } from "./PublicLayout";
+import { BulletList, DocumentPage, OFFICIAL_EMAIL, Paragraph, PUBLIC_LINKS, Section, SubSection, SUPPORT_EMAIL, WebLink } from "./PublicLayout";
 
 const LAST_UPDATED = "September 19, 2026";
 const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
@@ -21,6 +21,10 @@ export function PrivacyPolicyPage() {
           email{" "}
           <WebLink href={`mailto:${SUPPORT_EMAIL}`} className="text-base font-semibold text-primary">
             {SUPPORT_EMAIL}
+          </WebLink>
+          . For general or business correspondence, email{" "}
+          <WebLink href={`mailto:${OFFICIAL_EMAIL}`} className="text-base font-semibold text-primary">
+            {OFFICIAL_EMAIL}
           </WebLink>
           . You can also reach support from the Help Center inside the app.
         </Paragraph>
@@ -268,6 +272,10 @@ export function PrivacyPolicyPage() {
           for privacy questions or data requests. See also our{" "}
           <WebLink href={PUBLIC_LINKS.terms} className="text-base font-semibold text-primary">
             Terms of Service
+          </WebLink>
+          . For general inquiries, contact{" "}
+          <WebLink href={`mailto:${OFFICIAL_EMAIL}`} className="text-base font-semibold text-primary">
+            {OFFICIAL_EMAIL}
           </WebLink>
           .
         </Paragraph>
