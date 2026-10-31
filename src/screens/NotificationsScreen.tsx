@@ -17,6 +17,8 @@ import {
   type NotificationType
 } from "@/services/notification.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { getAuthErrorMessage } from "@/services/auth.service";
+import { notify } from "@/utils/alerts";
 
 const TYPE_ICON: Record<NotificationType, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
   WORKOUT_REMINDER: { icon: "run-fast", bg: "bg-orange-50", color: "#F97316" },
@@ -38,15 +40,23 @@ export function NotificationsScreen() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreferences>();
   const [isLoading, setIsLoading] = useState(true);
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
 
-  const load = useCallback(() => {
-    getNotifications()
-      .then(({ items }) => setNotifications(items))
-      .catch(() => undefined);
-    getNotificationPreferences()
-      .then(setPreferences)
-      .catch(() => undefined)
-      .finally(() => setIsLoading(false));
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(undefined);
+    const [notificationsResult, unreadResult, preferencesResult] = await Promise.allSettled([
+      getNotifications(),
+      getNotifications({ unreadOnly: true, limit: 1 }),
+      getNotificationPreferences()
+    ]);
+    if (notificationsResult.status === "fulfilled") setNotifications(notificationsResult.value.items);
+    else setLoadError(getAuthErrorMessage(notificationsResult.reason, "Unable to load notifications."));
+    if (unreadResult.status === "fulfilled") setUnreadCount(unreadResult.value.meta?.total ?? 0);
+    if (preferencesResult.status === "fulfilled") setPreferences(preferencesResult.value);
+    setIsLoading(false);
   }, []);
 
   useFocusEffect(
@@ -61,8 +71,18 @@ export function NotificationsScreen() {
   };
 
   const handleMarkAllRead = async () => {
-    setNotifications((current) => current.map((n) => ({ ...n, isRead: true })));
-    await markAllNotificationsRead().catch(() => undefined);
+    if (isMarkingAllRead || unreadCount === 0) return;
+    setIsMarkingAllRead(true);
+    try {
+      await markAllNotificationsRead();
+      setNotifications((current) => current.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+      notify("Notifications updated", "All notifications are now marked as read.");
+    } catch (error) {
+      notify("Couldn't mark notifications as read", getAuthErrorMessage(error, "Please try again."));
+    } finally {
+      setIsMarkingAllRead(false);
+    }
   };
 
   const togglePreference = async (key: keyof Omit<NotificationPreferences, "id" | "userId" | "updatedAt">) => {
@@ -89,9 +109,16 @@ export function NotificationsScreen() {
             <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Notifications</Text>
             <Text className="mb-6 text-sm leading-6 text-muted">Reminders, coach messages, and announcements.</Text>
             {isLoading ? <ActivityIndicator color="#2563EB" /> : null}
+            {loadError ? <Text className="mb-3 text-sm text-red-600">{loadError}</Text> : null}
             {notifications.length > 0 ? (
               <View className="mb-2">
-                <PrimaryButton title="Mark all as read" onPress={handleMarkAllRead} />
+                {unreadCount != null && unreadCount > 0 ? <Text className="mb-2 text-center text-xs text-muted">{unreadCount} unread notification{unreadCount === 1 ? "" : "s"}</Text> : null}
+                <PrimaryButton
+                  title={isMarkingAllRead ? "Marking as read…" : unreadCount === 0 ? "All caught up" : "Mark all as read"}
+                  onPress={handleMarkAllRead}
+                  loading={isMarkingAllRead}
+                  disabled={unreadCount === 0 || isLoading}
+                />
               </View>
             ) : null}
           </>
