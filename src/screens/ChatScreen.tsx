@@ -151,6 +151,10 @@ export function ChatScreen() {
 
   const openRoom = useCallback(
     async (activeRoom: ChatRoomSummary, isCancelled: () => boolean = () => false) => {
+      // Create the socket before publishing the selected room. The message
+      // subscription effect runs as soon as room state changes; previously
+      // it ran before a socket existed and silently missed every event.
+      if (accessToken) connectChatSocket(accessToken);
       setRoom(activeRoom);
       setIsOtherTyping(false);
 
@@ -162,7 +166,6 @@ export function ChatScreen() {
       setRooms((current) => current.map((r) => (r.id === activeRoom.id ? { ...r, unreadCount: 0 } : r)));
 
       if (accessToken) {
-        connectChatSocket(accessToken);
         joinRoom(activeRoom.id);
       }
     },

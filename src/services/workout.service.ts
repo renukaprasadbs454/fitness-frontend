@@ -144,6 +144,7 @@ export type CustomWorkout = {
   categoryKey: WorkoutCategoryKey | null;
   createdAt: string;
   updatedAt: string;
+  completedAt: string | null;
   assignedBy: { id: string; fullName: string } | null;
   exercises: CustomWorkoutExercise[];
 };
@@ -189,6 +190,11 @@ export async function deleteCustomWorkout(id: string): Promise<void> {
     path: `/custom-workouts/${id}`,
     method: "DELETE"
   });
+}
+
+export async function completeAssignedCustomWorkout(id: string): Promise<CustomWorkout> {
+  const response = await authedRequest<ApiEnvelope<CustomWorkout>>({ path: `/custom-workouts/${id}/complete`, method: "POST" });
+  return response.data;
 }
 
 // ── Workouts assigned to the current user by their coach ───────────────

@@ -17,6 +17,7 @@ import { getUpcoming, type UpcomingCalendarItem } from "@/services/calendar.serv
 import { getRecommendedWorkouts, type WorkoutPlan } from "@/services/workout.service";
 import { syncHealthConnectStepSummary } from "@/services/healthConnect.service";
 import { getAppointments, type Appointment } from "@/services/appointment.service";
+import { getNotifications } from "@/services/notification.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type Nav = CompositeNavigationProp<
@@ -24,7 +25,7 @@ type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<RootStackParamList>
 >;
 
-const DAILY_STEP_GOAL = 10000;
+const WEEKLY_WORKOUT_GOAL = 5;
 
 // Follows the device clock instead of always saying "Good Morning".
 function greeting(date = new Date()) {
@@ -39,6 +40,17 @@ function formatSessionTime(iso: string) {
 }
 
 function DashboardHeader({ onPressNotifications }: { onPressNotifications: () => void }) {
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const refreshCount = () => getNotifications({ unreadOnly: true, limit: 1 }).then(({ meta }) => {
+      if (active) setUnreadNotifications(meta?.total ?? 0);
+    }).catch(() => undefined);
+    void refreshCount();
+    const timer = setInterval(refreshCount, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, []));
+
   return (
     <View className="mb-5 flex-row items-center justify-between">
       <View className="h-11 w-11" />
@@ -54,6 +66,11 @@ function DashboardHeader({ onPressNotifications }: { onPressNotifications: () =>
         className="h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft shadow-slate-900/5"
       >
         <MaterialCommunityIcons name="bell-outline" size={22} color="#0F172A" />
+        {unreadNotifications > 0 ? (
+          <View className="absolute right-0 top-0 min-w-[18px] items-center rounded-full bg-red-500 px-1">
+            <Text className="text-[10px] font-bold text-white">{unreadNotifications > 99 ? "99+" : unreadNotifications}</Text>
+          </View>
+        ) : null}
       </Pressable>
     </View>
   );
@@ -162,8 +179,6 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
 function MemberDashboard({ navigation }: { navigation: Nav }) {
   const profileName = useAppStore((state) => state.profile.name);
   const todaySteps = useAppStore((state) => state.todaySteps);
-  // The hero ring is today's progress toward a 10,000-step day (it was a fixed 82%).
-  const progressPercentage = Math.min(100, Math.round((todaySteps / DAILY_STEP_GOAL) * 100));
   const setTodaySteps = useAppStore((state) => state.setTodaySteps);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -171,6 +186,8 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   const [latestBmi, setLatestBmi] = useState<BmiLog>();
   const [upcoming, setUpcoming] = useState<UpcomingCalendarItem>();
   const [recommendedPlan, setRecommendedPlan] = useState<WorkoutPlan>();
+  const workoutsCompleted = report?.totals.workoutsCompleted ?? 0;
+  const progressPercentage = Math.min(100, Math.round((workoutsCompleted / WEEKLY_WORKOUT_GOAL) * 100));
 
   const loadTodaySteps = useCallback(
     async (requestPermission: boolean) => {
@@ -234,7 +251,10 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
             <Text className="mt-1 text-[30px] font-bold tracking-tight text-white">{profileName} 👋</Text>
             <Text className="mt-3 text-sm leading-6 text-sky-100">Transform Your Fitness Journey with one focused session, one clean meal, and one better habit today.</Text>
           </View>
-          <ProgressRing percentage={progressPercentage} />
+          <View className="items-center">
+            <ProgressRing percentage={progressPercentage} />
+            <Text className="mt-1 text-[10px] font-semibold text-sky-100">{workoutsCompleted}/{WEEKLY_WORKOUT_GOAL} this week</Text>
+          </View>
         </View>
         <View className="mt-5 flex-row rounded-[26px] bg-white/10 p-4">
           <View className="flex-1">

@@ -8,7 +8,7 @@ import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
-import { deleteCustomWorkout, getCustomWorkoutById, type CustomWorkout, type CustomWorkoutExercise } from "@/services/workout.service";
+import { completeAssignedCustomWorkout, deleteCustomWorkout, getCustomWorkoutById, type CustomWorkout, type CustomWorkoutExercise } from "@/services/workout.service";
 import { confirmAction, notify } from "@/utils/alerts";
 import { getWorkoutImage } from "@/utils/workoutImages";
 import { getExerciseIcon } from "@/utils/exerciseIcons";
@@ -31,6 +31,7 @@ export function CustomWorkoutDetailsScreen() {
   const [workout, setWorkout] = useState<CustomWorkout | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
   const [previewExercise, setPreviewExercise] = useState<CustomWorkoutExercise>();
 
   useFocusEffect(
@@ -68,6 +69,18 @@ export function CustomWorkoutDetailsScreen() {
       },
       "Delete"
     );
+  };
+
+  const handleComplete = async () => {
+    setIsCompleting(true);
+    try {
+      setWorkout(await completeAssignedCustomWorkout(params.customWorkoutId));
+      notify("Workout completed", "Your weekly progress has been updated.");
+    } catch {
+      notify("Unable to complete workout", "Please try again.");
+    } finally {
+      setIsCompleting(false);
+    }
   };
 
   if (isLoading || !workout) {
@@ -156,7 +169,12 @@ export function CustomWorkoutDetailsScreen() {
             );
           })}
 
-          <View className="mt-6">
+          {workout.assignedBy ? (
+            <View className="mt-6">
+              <PrimaryButton title={workout.completedAt ? "Workout Completed" : "Mark Workout Complete"} onPress={handleComplete} loading={isCompleting} disabled={!!workout.completedAt} />
+            </View>
+          ) : null}
+          <View className="mt-3">
             <PrimaryButton title="Delete Workout" onPress={handleDelete} loading={isDeleting} />
           </View>
         </View>
