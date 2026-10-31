@@ -17,26 +17,12 @@ import { getWorkoutImage } from "@/utils/workoutImages";
 import { resolveMediaUrl } from "@/services/apiClient";
 import { RemoteImage } from "@/components/RemoteImage";
 import { getExerciseIcon } from "@/utils/exerciseIcons";
+import { clearWorkoutSession, readWorkoutSession, saveWorkoutSession } from "@/services/workoutSessionStorage";
 
 const MEAL_TILES = [
   { title: "Meal 01", subtitle: "Breakfast suggestion", icon: "food-croissant" as const, bg: "#FFF7ED", color: "#D97706" },
   { title: "Meal 02", subtitle: "Lunch suggestion", icon: "food-drumstick" as const, bg: "#F0FDF4", color: "#16A34A" }
 ];
-const workoutSessionKey = (workoutId: string) => `fitnerve.workout.session.${workoutId}`;
-
-function readWorkoutSession(workoutId: string): { startedAt: number; completedExercises: Record<string, boolean> } | null {
-  try {
-    const raw = globalThis.localStorage?.getItem(workoutSessionKey(workoutId));
-    if (!raw) return null;
-    const session = JSON.parse(raw) as { startedAt?: number; completedExercises?: Record<string, boolean> };
-    return typeof session.startedAt === "number" ? { startedAt: session.startedAt, completedExercises: session.completedExercises ?? {} } : null;
-  } catch { return null; }
-}
-
-function saveWorkoutSession(workoutId: string, startedAt: number, completedExercises: Record<string, boolean>) {
-  try { globalThis.localStorage?.setItem(workoutSessionKey(workoutId), JSON.stringify({ startedAt, completedExercises })); } catch { /* storage can be unavailable */ }
-}
-
 type Route = RouteProp<RootStackParamList, "WorkoutDetails">;
 
 function formatElapsed(seconds: number) {
@@ -101,17 +87,19 @@ export function WorkoutDetailsScreen() {
   }, [sessionActive, startedAt]);
 
   useEffect(() => {
-    const saved = readWorkoutSession(route.params.workoutId);
-    if (saved) {
+    let active = true;
+    void readWorkoutSession(route.params.workoutId).then((saved) => {
+      if (!active || !saved) return;
       setStartedAt(saved.startedAt);
       setElapsedSeconds(Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000)));
       setCompletedExercises(saved.completedExercises);
       setSessionActive(true);
-    }
+    });
+    return () => { active = false; };
   }, [route.params.workoutId]);
 
   useEffect(() => {
-    if (sessionActive && startedAt) saveWorkoutSession(route.params.workoutId, startedAt, completedExercises);
+    if (sessionActive && startedAt) void saveWorkoutSession(route.params.workoutId, { startedAt, completedExercises });
   }, [sessionActive, startedAt, completedExercises, route.params.workoutId]);
 
   useEffect(() => {
@@ -130,7 +118,7 @@ export function WorkoutDetailsScreen() {
   const handleStart = () => {
     const start = Date.now();
     setStartedAt(start);
-    saveWorkoutSession(route.params.workoutId, start, {});
+    void saveWorkoutSession(route.params.workoutId, { startedAt: start, completedExercises: {} });
     setSessionActive(true);
     setCompletedExercises({});
     setElapsedSeconds(0);
@@ -138,7 +126,11 @@ export function WorkoutDetailsScreen() {
   };
 
   const toggleExercise = (exerciseId: string) => {
-    setCompletedExercises((current) => ({ ...current, [exerciseId]: !current[exerciseId] }));
+    setCompletedExercises((current) => {
+      const next = { ...current, [exerciseId]: !current[exerciseId] };
+      if (startedAt) void saveWorkoutSession(route.params.workoutId, { startedAt, completedExercises: next });
+      return next;
+    });
   };
 
   const handleSchedule = async () => {
@@ -185,7 +177,7 @@ export function WorkoutDetailsScreen() {
     try {
       await completeWorkout(workout.id);
       clearInterval(intervalRef.current);
-      try { globalThis.localStorage?.removeItem(workoutSessionKey(workout.id)); } catch { /* storage can be unavailable */ }
+      await clearWorkoutSession(workout.id);
       setStartedAt(undefined);
       setSessionActive(false);
       setIsDone(true);

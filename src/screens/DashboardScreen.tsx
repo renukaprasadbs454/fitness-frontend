@@ -203,6 +203,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   const refreshDashboard = useCallback(async () => {
     setIsRefreshing(true);
     try {
+      await loadTodaySteps(false);
       const [activity, bmi, upcomingItems, recommended] = await Promise.all([
         getActivityReport({ range: "weekly" }),
         getBmiHistory({ limit: 1 }),
@@ -213,15 +214,13 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
       setLatestBmi(bmi.items[0]);
       setUpcoming(upcomingItems.find((item) => item.type === "APPOINTMENT") ?? upcomingItems[0]);
       setRecommendedPlan(recommended.plans[0]);
-      await loadTodaySteps(false);
     } catch { /* retain cached values when a refresh is temporarily offline */ }
     finally { setIsRefreshing(false); }
   }, [loadTodaySteps]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadTodaySteps(false);
-      getActivityReport({ range: "weekly" }).then(setReport).catch(() => undefined);
+      void loadTodaySteps(false).then(() => getActivityReport({ range: "weekly" }).then(setReport)).catch(() => undefined);
       getBmiHistory({ limit: 1 }).then(({ items }) => setLatestBmi(items[0])).catch(() => undefined);
       getUpcoming()
         .then((items) => setUpcoming(items.find((item) => item.type === "APPOINTMENT") ?? items[0]))
@@ -295,7 +294,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
 
       <SectionHeader
         title="Today's Stats"
-        subtitle="Your live wellness snapshot"
+          subtitle="Steps, calories, and active minutes; activity values may be estimated from steps"
         onPressAction={() => navigation.navigate("Activity")}
       />
       <View className="mb-3 flex-row">

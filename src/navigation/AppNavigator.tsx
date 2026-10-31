@@ -1,7 +1,8 @@
 import MaterialCommunityIcons from "@/components/Icon";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
 import { MainTabParamList, RootStackParamList } from "@/types/navigation";
@@ -43,6 +44,7 @@ import { CoachDetailScreen } from "@/screens/CoachDetailScreen";
 import { NotificationsScreen } from "@/screens/NotificationsScreen";
 import { ContentScreen } from "@/screens/ContentScreen";
 import { ContentDetailScreen } from "@/screens/ContentDetailScreen";
+import { getRooms } from "@/services/chat.service";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
@@ -73,10 +75,37 @@ const TAB_COMPONENTS: Record<keyof MainTabParamList, React.ComponentType<any>> =
 
 export function AppNavigator() {
   const role = useAppStore((s) => s.authUser?.role ?? "USER");
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
   // Devices with a home-indicator (iPhone X+) need the tab bar to grow by the
   // bottom safe-area inset, or its lowest row sits under the gesture area;
   // devices without one (Android nav bar, iPhone SE) get a normal-size bar.
   const insets = useSafeAreaInsets();
+
+  const refreshChatUnreadCount = useCallback(async () => {
+    if (!isAuthenticated) {
+      setChatUnreadCount(0);
+      return;
+    }
+    try {
+      const rooms = await getRooms();
+      setChatUnreadCount(rooms.reduce((total, room) => total + (room.unreadCount || 0), 0));
+    } catch {
+      // A temporary network failure should not remove the last known badge.
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    void refreshChatUnreadCount();
+    const timer = setInterval(() => void refreshChatUnreadCount(), 30000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshChatUnreadCount();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [refreshChatUnreadCount]);
 
   const tabsForRole: Array<keyof MainTabParamList> = role === "COACH" ? ["Home", "Chat", "Appointments", "Profile"] : ["Home", "Workouts", "Chat", "Appointments", "Profile"];
 
@@ -100,6 +129,10 @@ export function AppNavigator() {
               headerShown: false,
               tabBarActiveTintColor: colors.primary,
               tabBarInactiveTintColor: "#94A3B8",
+              tabBarBadge: route.name === "Chat" && chatUnreadCount > 0
+                ? (chatUnreadCount > 99 ? "99+" : chatUnreadCount)
+                : undefined,
+              tabBarBadgeStyle: { backgroundColor: "#EF4444", color: "#FFFFFF", fontSize: 10 },
               tabBarStyle: {
                 height: 60 + insets.bottom,
                 paddingTop: 8,

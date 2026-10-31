@@ -34,17 +34,15 @@ export function ActivityScreen() {
       setIsLoading(true);
 
       try {
-        const [activityReport, healthConnectResult] = await Promise.all([
-          getActivityReport({ range }),
-          syncHealthConnectStepSummary({ range, requestPermission })
-        ]);
+        const healthConnectResult = await syncHealthConnectStepSummary({ range, requestPermission });
+        const activityReport = await getActivityReport({ range });
 
         setReport(activityReport);
 
         if (healthConnectResult.ok) {
           setStepSummary(healthConnectResult.summary);
           setTodaySteps(healthConnectResult.summary.todaySteps);
-          setError(undefined);
+          setError(healthConnectResult.syncWarning);
         } else {
           setError(healthConnectResult.message);
         }
@@ -88,7 +86,7 @@ export function ActivityScreen() {
       <BackButton />
       <ScrollView refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-10 pt-2">
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Activity</Text>
-        <Text className="mb-6 text-sm leading-6 text-muted">Log your daily steps and track your activity trends.</Text>
+        <Text className="mb-6 text-sm leading-6 text-muted">Log your daily steps and track your activity trends. Calories and active minutes use Health Connect data when available, or are estimated from your steps.</Text>
 
         <SectionHeader title="Log Today's Steps" />
         <View className="mb-6 flex-row items-end">

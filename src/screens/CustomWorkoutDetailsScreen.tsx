@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, Image, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { completeAssignedCustomWorkout, deleteCustomWorkout, getCustomWorkoutByI
 import { confirmAction, notify } from "@/utils/alerts";
 import { getWorkoutImage } from "@/utils/workoutImages";
 import { getExerciseIcon } from "@/utils/exerciseIcons";
+import { clearWorkoutSession, readWorkoutSession, saveWorkoutSession } from "@/services/workoutSessionStorage";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "CustomWorkoutDetails">;
 type Route = RouteProp<RootStackParamList, "CustomWorkoutDetails">;
@@ -25,6 +26,13 @@ function getExerciseVideoUrl(exercise: CustomWorkoutExercise): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
+function formatElapsed(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remaining = seconds % 60;
+  return `${hours ? `${String(hours).padStart(2, "0")}:` : ""}${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
+}
+
 export function CustomWorkoutDetailsScreen() {
   const navigation = useNavigation<Nav>();
   const { params } = useRoute<Route>();
@@ -33,14 +41,30 @@ export function CustomWorkoutDetailsScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [previewExercise, setPreviewExercise] = useState<CustomWorkoutExercise>();
+  const [sessionActive, setSessionActive] = useState(false);
+  const [startedAt, setStartedAt] = useState<number>();
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [completedExercises, setCompletedExercises] = useState<Record<string, boolean>>({});
+  const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
 
       getCustomWorkoutById(params.customWorkoutId)
-        .then((data) => {
-          if (!cancelled) setWorkout(data);
+        .then(async (data) => {
+          if (cancelled) return;
+          setWorkout(data);
+          if (data.completedAt) {
+            await clearWorkoutSession(data.id);
+            return;
+          }
+          const saved = await readWorkoutSession(data.id);
+          if (cancelled || !saved) return;
+          setStartedAt(saved.startedAt);
+          setElapsedSeconds(Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000)));
+          setCompletedExercises(saved.completedExercises);
+          setSessionActive(true);
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -51,6 +75,21 @@ export function CustomWorkoutDetailsScreen() {
       };
     }, [params.customWorkoutId])
   );
+
+  useEffect(() => {
+    if (sessionActive && startedAt) {
+      intervalRef.current = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+      void saveWorkoutSession(params.customWorkoutId, { startedAt, completedExercises });
+    }
+    return () => clearInterval(intervalRef.current);
+  }, [sessionActive, startedAt, completedExercises, params.customWorkoutId]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && startedAt) setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    });
+    return () => subscription.remove();
+  }, [startedAt]);
 
   const handleDelete = () => {
     confirmAction(
@@ -75,12 +114,33 @@ export function CustomWorkoutDetailsScreen() {
     setIsCompleting(true);
     try {
       setWorkout(await completeAssignedCustomWorkout(params.customWorkoutId));
+      clearInterval(intervalRef.current);
+      await clearWorkoutSession(params.customWorkoutId);
+      setStartedAt(undefined);
+      setSessionActive(false);
       notify("Workout completed", "Your weekly progress has been updated.");
     } catch {
       notify("Unable to complete workout", "Please try again.");
     } finally {
       setIsCompleting(false);
     }
+  };
+
+  const handleStart = () => {
+    const start = Date.now();
+    setStartedAt(start);
+    setElapsedSeconds(0);
+    setCompletedExercises({});
+    setSessionActive(true);
+    void saveWorkoutSession(params.customWorkoutId, { startedAt: start, completedExercises: {} });
+  };
+
+  const toggleExercise = (exerciseId: string) => {
+    setCompletedExercises((current) => {
+      const next = { ...current, [exerciseId]: !current[exerciseId] };
+      if (startedAt) void saveWorkoutSession(params.customWorkoutId, { startedAt, completedExercises: next });
+      return next;
+    });
   };
 
   if (isLoading || !workout) {
@@ -139,6 +199,13 @@ export function CustomWorkoutDetailsScreen() {
           </View>
 
           {/* ── EXERCISES ─────────────────────────────────────── */}
+          {workout.assignedBy && sessionActive ? (
+            <View className="mb-5 items-center rounded-[24px] bg-white p-5 shadow-soft shadow-slate-900/5">
+              <Text className="text-xs font-semibold uppercase tracking-[1.2px] text-muted">Elapsed time</Text>
+              <Text className="mt-1 text-4xl font-bold tracking-tight text-text">{formatElapsed(elapsedSeconds)}</Text>
+              <Text className="mt-2 text-sm text-muted">{Object.values(completedExercises).filter(Boolean).length} of {workout.exercises.length} exercises done</Text>
+            </View>
+          ) : null}
           <View className="mb-4 flex-row items-center justify-between">
             <Text className="text-xl font-semibold text-slate-900">Exercises</Text>
             <Text className="text-sm text-muted">{workout.exercises.length} total</Text>
@@ -164,14 +231,24 @@ export function CustomWorkoutDetailsScreen() {
                     ) : null}
                   </View>
                 </View>
-                <MaterialCommunityIcons name="chevron-right" size={22} color="#CBD5E1" />
+                {workout.assignedBy && sessionActive ? (
+                  <Pressable onPress={() => toggleExercise(exercise.id)} hitSlop={10}>
+                    <MaterialCommunityIcons name={completedExercises[exercise.id] ? "check-circle" : "checkbox-blank-circle-outline"} size={26} color={completedExercises[exercise.id] ? "#22C55E" : "#94A3B8"} />
+                  </Pressable>
+                ) : <MaterialCommunityIcons name="chevron-right" size={22} color="#CBD5E1" />}
               </Pressable>
             );
           })}
 
           {workout.assignedBy ? (
             <View className="mt-6">
-              <PrimaryButton title={workout.completedAt ? "Workout Completed" : "Mark Workout Complete"} onPress={handleComplete} loading={isCompleting} disabled={!!workout.completedAt} />
+              {workout.completedAt ? (
+                <PrimaryButton title="Workout Completed" onPress={() => undefined} disabled />
+              ) : sessionActive ? (
+                <PrimaryButton title="Finish Workout" onPress={handleComplete} loading={isCompleting} />
+              ) : (
+                <PrimaryButton title="Start Workout" onPress={handleStart} />
+              )}
             </View>
           ) : null}
           <View className="mt-3">

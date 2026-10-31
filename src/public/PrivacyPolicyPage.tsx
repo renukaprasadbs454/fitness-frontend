@@ -97,14 +97,14 @@ export function PrivacyPolicyPage() {
 
       <Section title="4. Health Connect (Android)">
         <Paragraph>
-          On Android, FitNerve can read your daily step count from Google's Health Connect. This is optional: the app asks for your permission before
+          On Android, FitNerve can read steps, active calories, and exercise-session duration from Google's Health Connect. This is optional: the app asks for your permission before
           reading any Health Connect data, and you can decline or revoke that permission at any time in Health Connect or your device settings.
         </Paragraph>
         <BulletList
           items={[
             "FitNerve requests read-only access. It never writes data to Health Connect.",
-            "When you sync, your step counts are sent to FitNerve and stored with your account so we can show daily, weekly and monthly activity reports and your activity feed.",
-            "Step data is used only for these activity features. It is not sold or used for advertising."
+            "When you sync, your daily steps, active calories, and exercise minutes are sent to FitNerve and stored with your account so we can show activity reports and your activity feed.",
+            "Health data is used only for these activity features. It is not sold or used for advertising."
           ]}
         />
       </Section>

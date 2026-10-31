@@ -139,6 +139,7 @@ export function ChatScreen() {
   const routeRef = useRef(route);
   routeRef.current = route;
   const [rooms, setRooms] = useState<ChatRoomSummary[]>([]);
+  const chatReadSyncTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [room, setRoom] = useState<ChatRoomSummary>();
   const roomRef = useRef<ChatRoomSummary | undefined>(undefined);
   roomRef.current = room;
@@ -150,6 +151,19 @@ export function ChatScreen() {
   const [isSendingImage, setIsSendingImage] = useState(false);
   const listRef = useRef<FlatList<ListItem>>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const syncChatNotificationReadState = useCallback(async (roomId: string) => {
+    await markSeen(roomId).catch(() => undefined);
+    clearTimeout(chatReadSyncTimerRef.current);
+    chatReadSyncTimerRef.current = setTimeout(() => {
+      void getRooms().then((latestRooms) => {
+        setRooms(latestRooms);
+        if (latestRooms.length > 0 && latestRooms.every((item) => item.unreadCount === 0)) {
+          markNotificationsByTypeRead("COACH_MESSAGE").catch(() => undefined);
+        }
+      }).catch(() => undefined);
+    }, 350);
+  }, []);
 
   const openRoom = useCallback(
     async (activeRoom: ChatRoomSummary, isCancelled: () => boolean = () => false) => {
@@ -163,17 +177,16 @@ export function ChatScreen() {
 
       const { items } = await getMessages(activeRoom.id).catch(() => ({ items: [] as ChatMessage[] }));
       if (isCancelled()) return;
-      markNotificationsByTypeRead("COACH_MESSAGE").catch(() => undefined);
       setMessages(items);
       setIsLoading(false);
-      markSeen(activeRoom.id).catch(() => undefined);
+      void syncChatNotificationReadState(activeRoom.id);
       setRooms((current) => current.map((r) => (r.id === activeRoom.id ? { ...r, unreadCount: 0 } : r)));
 
       if (accessToken) {
         joinRoom(activeRoom.id);
       }
     },
-    [accessToken]
+    [accessToken, syncChatNotificationReadState]
   );
 
   useFocusEffect(
@@ -201,6 +214,7 @@ export function ChatScreen() {
 
       return () => {
         cancelled = true;
+        clearTimeout(chatReadSyncTimerRef.current);
         disconnectChatSocket();
       };
     }, [openRoom, tabNavigation])
@@ -212,7 +226,7 @@ export function ChatScreen() {
     const offMessage = onMessageNew((message) => {
       if (message.roomId !== room.id) return;
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
-      markSeen(room.id).catch(() => undefined);
+      void syncChatNotificationReadState(room.id);
     });
 
     const offTyping = onTyping((payload) => {
@@ -231,7 +245,7 @@ export function ChatScreen() {
       offTyping?.();
       offPresence?.();
     };
-  }, [room, currentUserId]);
+  }, [room, currentUserId, syncChatNotificationReadState]);
 
   const listItems = useMemo(() => buildListItems(messages), [messages]);
 

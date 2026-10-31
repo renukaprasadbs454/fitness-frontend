@@ -17,12 +17,15 @@ import {
   type BackgroundAccessPermission,
   type WriteExerciseRoutePermission
 } from "react-native-health-connect";
+import { logSteps } from "@/services/activity.service";
 
 export type HealthConnectStepRange = "weekly" | "monthly";
 
 export type HealthConnectStepDay = {
   date: string;
   steps: number;
+  caloriesBurned?: number;
+  activeMinutes?: number;
 };
 
 export type HealthConnectStepSummary = {
@@ -34,13 +37,11 @@ export type HealthConnectStepSummary = {
 
 export type HealthConnectDailyMetrics = {
   caloriesBurned: number;
-  bmi: number | null;
-  weightKg: number | null;
-  heightMeters: number | null;
+  activeMinutes: number;
 };
 
 export type HealthConnectSyncResult =
-  | { ok: true; summary: HealthConnectStepSummary }
+  | { ok: true; summary: HealthConnectStepSummary; syncWarning?: string }
   | { ok: false; reason: "not_installed" | "permission_denied" | "unsupported" | "error"; message: string };
 
 const STEP_PERMISSION: Permission = { accessType: "read", recordType: "Steps" };
@@ -48,14 +49,10 @@ const STEP_PERMISSION: Permission = { accessType: "read", recordType: "Steps" };
 /** Optional extras: a missing grant here must never block the step sync. */
 const METRIC_PERMISSIONS: Permission[] = [
   { accessType: "read", recordType: "ActiveCaloriesBurned" },
-  { accessType: "read", recordType: "Weight" },
-  { accessType: "read", recordType: "Height" }
+  { accessType: "read", recordType: "ExerciseSession" }
 ];
 
 const HEALTH_PERMISSIONS: Permission[] = [STEP_PERMISSION, ...METRIC_PERMISSIONS];
-
-/** Weight and height are logged rarely, so look further back than today. */
-const MEASUREMENT_LOOKBACK_DAYS = 30;
 
 const HEALTH_CONNECT_PACKAGE_NAME = "com.google.android.apps.healthdata";
 const HEALTH_CONNECT_INSTALL_URL = `market://details?id=${HEALTH_CONNECT_PACKAGE_NAME}`;
@@ -227,7 +224,7 @@ async function readStepTotals(range: HealthConnectStepRange) {
  * the matching permission was declined.
  */
 export async function getHealthConnectDailyMetrics(): Promise<HealthConnectDailyMetrics> {
-  const empty: HealthConnectDailyMetrics = { caloriesBurned: 0, bmi: null, weightKg: null, heightMeters: null };
+  const empty: HealthConnectDailyMetrics = { caloriesBurned: 0, activeMinutes: 0 };
 
   if (Platform.OS !== "android" || !(await initializeHealthConnect())) {
     return empty;
@@ -239,27 +236,38 @@ export async function getHealthConnectDailyMetrics(): Promise<HealthConnectDaily
     startTime: startOfLocalDay(now).toISOString(),
     endTime: now.toISOString()
   } as const;
-  const recent = {
-    operator: "between",
-    startTime: startOfLocalDay(addDays(now, -MEASUREMENT_LOOKBACK_DAYS)).toISOString(),
-    endTime: now.toISOString()
-  } as const;
-
-  const [calorieRecords, weightRecords, heightRecords] = await Promise.all([
+  const [calorieRecords, exerciseRecords] = await Promise.all([
     safeReadRecords("ActiveCaloriesBurned", { timeRangeFilter: today }),
-    safeReadRecords("Weight", { timeRangeFilter: recent, ascendingOrder: false }),
-    safeReadRecords("Height", { timeRangeFilter: recent, ascendingOrder: false })
+    safeReadRecords("ExerciseSession", { timeRangeFilter: today })
   ]);
 
   const caloriesBurned = calorieRecords.reduce((total, record) => total + (record.energy?.inKilocalories ?? 0), 0);
-  const weightKg = weightRecords[0]?.weight?.inKilograms ?? null;
-  const heightMeters = heightRecords[0]?.height?.inMeters ?? null;
-  const bmi =
-    weightKg !== null && heightMeters !== null && heightMeters > 0
-      ? weightKg / (heightMeters * heightMeters)
-      : null;
+  const intervals = exerciseRecords
+    .map((record) => ({
+      start: Math.max(startOfLocalDay(now).getTime(), new Date(record.startTime).getTime()),
+      end: Math.min(now.getTime(), new Date(record.endTime).getTime())
+    }))
+    .filter((interval) => interval.end > interval.start)
+    .sort((a, b) => a.start - b.start);
+  let activeSeconds = 0;
+  let intervalStart = 0;
+  let intervalEnd = 0;
+  intervals.forEach((interval, index) => {
+    if (index === 0) {
+      intervalStart = interval.start;
+      intervalEnd = interval.end;
+    } else if (interval.start <= intervalEnd) {
+      intervalEnd = Math.max(intervalEnd, interval.end);
+    } else {
+      activeSeconds += intervalEnd - intervalStart;
+      intervalStart = interval.start;
+      intervalEnd = interval.end;
+    }
+  });
+  if (intervals.length) activeSeconds += intervalEnd - intervalStart;
+  const activeMinutes = Math.round(activeSeconds / 60);
 
-  return { caloriesBurned, bmi, weightKg, heightMeters };
+  return { caloriesBurned, activeMinutes };
 }
 
 export async function syncHealthConnectStepSummary(options: { range?: HealthConnectStepRange; requestPermission?: boolean } = {}): Promise<HealthConnectSyncResult> {
@@ -285,7 +293,27 @@ export async function syncHealthConnectStepSummary(options: { range?: HealthConn
     }
 
     const summary = await readStepTotals(options.range ?? "weekly");
-    return { ok: true, summary };
+    const dailyMetrics = await getHealthConnectDailyMetrics();
+    const today = toLocalDateKey(new Date());
+    // Some step sources do not publish calories or exercise sessions. Keep the
+    // activity cards useful with clearly labelled estimates in that case.
+    const caloriesBurned = dailyMetrics.caloriesBurned > 0
+      ? Math.round(dailyMetrics.caloriesBurned)
+      : Math.round(summary.todaySteps * 0.04);
+    const activeMinutes = dailyMetrics.activeMinutes > 0
+      ? dailyMetrics.activeMinutes
+      : Math.min(1440, Math.round(summary.todaySteps / 100));
+    try {
+      await logSteps({
+        date: today,
+        steps: summary.todaySteps,
+        caloriesBurned,
+        activeMinutes
+      });
+      return { ok: true, summary };
+    } catch {
+      return { ok: true, summary, syncWarning: "Steps are available on this device, but today's activity could not be saved online. Try syncing again when connected." };
+    }
   } catch {
     return { ok: false, reason: "error", message: "Unable to sync step data right now." };
   }
