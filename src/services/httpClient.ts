@@ -1,5 +1,6 @@
 import { ApiError, requestJson, uploadMultipart, type RequestJsonOptions, type UploadMultipartOptions } from "./apiClient";
 import { refreshSession } from "./auth.service";
+import { clearAuthSession, loadAuthSession, saveAuthSession } from "./sessionStorage";
 import type { useAppStore as UseAppStore } from "@/store/appStore";
 
 // Lazy/dynamic import (not a static top-level import) is deliberate: httpClient
@@ -16,7 +17,10 @@ let refreshPromise: Promise<string | null> | null = null;
 
 async function performRefresh(): Promise<string | null> {
   const useAppStore = await getStore();
-  const currentRefreshToken = useAppStore.getState().authSession?.refreshToken;
+  const inMemorySession = useAppStore.getState().authSession;
+  const storedSession = inMemorySession?.refreshToken ? null : await loadAuthSession();
+  const currentSession = inMemorySession?.refreshToken ? inMemorySession : storedSession;
+  const currentRefreshToken = currentSession?.refreshToken;
 
   if (!currentRefreshToken) {
     return null;
@@ -31,8 +35,11 @@ async function performRefresh(): Promise<string | null> {
 
     useAppStore.setState((state) => ({
       authSession: nextSession,
-      authUser: nextSession.user ?? state.authUser
+      authUser: nextSession.user ?? state.authUser,
+      isAuthenticated: true,
+      authStatus: "authenticated"
     }));
+    await saveAuthSession(nextSession);
 
     return nextSession.accessToken;
   } catch {
@@ -52,6 +59,7 @@ async function refreshAccessTokenOnce(): Promise<string | null> {
 
 async function forceLocalLogout() {
   const useAppStore = await getStore();
+  await clearAuthSession();
   useAppStore.setState({
     isAuthenticated: false,
     authStatus: "unauthenticated",
@@ -62,7 +70,19 @@ async function forceLocalLogout() {
 
 export async function authedRequest<T>(opts: Omit<RequestJsonOptions, "accessToken">): Promise<T> {
   const useAppStore = await getStore();
-  const accessToken = useAppStore.getState().authSession?.accessToken;
+  let accessToken = useAppStore.getState().authSession?.accessToken;
+  if (!accessToken) {
+    const storedSession = await loadAuthSession();
+    if (storedSession?.accessToken) {
+      accessToken = storedSession.accessToken;
+      useAppStore.setState((state) => ({
+        authSession: storedSession,
+        authUser: storedSession.user ?? state.authUser,
+        isAuthenticated: true,
+        authStatus: "authenticated"
+      }));
+    }
+  }
 
   try {
     return await requestJson<T>({ ...opts, accessToken });
