@@ -45,6 +45,7 @@ import { NotificationsScreen } from "@/screens/NotificationsScreen";
 import { ContentScreen } from "@/screens/ContentScreen";
 import { ContentDetailScreen } from "@/screens/ContentDetailScreen";
 import { getRooms } from "@/services/chat.service";
+import { connectChatSocket, disconnectChatSocket, onMessageNew, onMessageStatus, onSocketConnect } from "@/services/chatSocket";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
@@ -76,6 +77,7 @@ const TAB_COMPONENTS: Record<keyof MainTabParamList, React.ComponentType<any>> =
 export function AppNavigator() {
   const role = useAppStore((s) => s.authUser?.role ?? "USER");
   const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const accessToken = useAppStore((s) => s.authSession?.accessToken);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   // Devices with a home-indicator (iPhone X+) need the tab bar to grow by the
   // bottom safe-area inset, or its lowest row sits under the gesture area;
@@ -106,6 +108,32 @@ export function AppNavigator() {
       subscription.remove();
     };
   }, [refreshChatUnreadCount]);
+
+  // Keep chat delivery and unread counts alive while the member is on any tab.
+  // This also refreshes the badge immediately for messages delivered over the
+  // personal Socket.IO room instead of waiting for the periodic REST refresh.
+  useEffect(() => {
+    if (!isAuthenticated || !accessToken) {
+      disconnectChatSocket();
+      return;
+    }
+    connectChatSocket(accessToken);
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void refreshChatUnreadCount(); }, 150);
+    };
+    const offMessage = onMessageNew(scheduleRefresh);
+    const offStatus = onMessageStatus(scheduleRefresh);
+    const offConnect = onSocketConnect(scheduleRefresh);
+    return () => {
+      clearTimeout(refreshTimer);
+      offMessage();
+      offStatus();
+      offConnect();
+      disconnectChatSocket();
+    };
+  }, [isAuthenticated, accessToken, refreshChatUnreadCount]);
 
   const tabsForRole: Array<keyof MainTabParamList> = role === "COACH" ? ["Home", "Chat", "Appointments", "Profile"] : ["Home", "Workouts", "Chat", "Appointments", "Profile"];
 

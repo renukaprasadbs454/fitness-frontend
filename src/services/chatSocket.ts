@@ -85,6 +85,14 @@ export function onMessageNew(handler: (message: ChatMessage) => void) {
   return () => socket?.off("message:new", handler);
 }
 
+export function onSocketConnect(handler: () => void) {
+  const current = socket;
+  if (!current) return () => undefined;
+  current.on("connect", handler);
+  if (current.connected) handler();
+  return () => { current.off("connect", handler); };
+}
+
 export function onMessageStatus(handler: (payload: { roomId: string; status: string; by?: string }) => void) {
   socket?.on("message:status", handler);
   return () => socket?.off("message:status", handler);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { LinearGradient } from "expo-linear-gradient";
@@ -13,11 +13,11 @@ import { resolveMediaUrl } from "@/services/apiClient";
 import { MainTabParamList, RootStackParamList } from "@/types/navigation";
 import {
   connectChatSocket,
-  disconnectChatSocket,
   joinRoom,
   onMessageNew,
   onPresenceUpdate,
   onTyping,
+  onSocketConnect,
   leaveRoom,
   sendMessage as sendSocketMessage,
   sendTyping,
@@ -55,6 +55,13 @@ function formatDateLabel(iso: string) {
 
 function getInitial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "?";
+}
+
+function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
+  const byId = new Map<string, ChatMessage>();
+  current.forEach((message) => byId.set(message.id, message));
+  incoming.forEach((message) => byId.set(message.id, message));
+  return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 }
 
 type ListItem =
@@ -127,6 +134,7 @@ function TypingDots() {
 }
 
 export function ChatScreen() {
+  const isFocused = useIsFocused();
   const authUser = useAppStore((state) => state.authUser);
   const accessToken = useAppStore((state) => state.authSession?.accessToken);
   const currentUserId = authUser?.id;
@@ -174,17 +182,14 @@ export function ChatScreen() {
       if (roomRef.current && roomRef.current.id !== activeRoom.id) leaveRoom(roomRef.current.id);
       setRoom(activeRoom);
       setIsOtherTyping(false);
+      if (accessToken) joinRoom(activeRoom.id);
 
       const { items } = await getMessages(activeRoom.id).catch(() => ({ items: [] as ChatMessage[] }));
       if (isCancelled()) return;
-      setMessages(items);
+      setMessages((current) => mergeMessages(current, items));
       setIsLoading(false);
       void syncChatNotificationReadState(activeRoom.id);
       setRooms((current) => current.map((r) => (r.id === activeRoom.id ? { ...r, unreadCount: 0 } : r)));
-
-      if (accessToken) {
-        joinRoom(activeRoom.id);
-      }
     },
     [accessToken, syncChatNotificationReadState]
   );
@@ -215,13 +220,13 @@ export function ChatScreen() {
       return () => {
         cancelled = true;
         clearTimeout(chatReadSyncTimerRef.current);
-        disconnectChatSocket();
+        if (roomRef.current) leaveRoom(roomRef.current.id);
       };
     }, [openRoom, tabNavigation])
   );
 
   useEffect(() => {
-    if (!room) return;
+    if (!room || !isFocused) return;
 
     const offMessage = onMessageNew((message) => {
       if (message.roomId !== room.id) return;
@@ -245,7 +250,21 @@ export function ChatScreen() {
       offTyping?.();
       offPresence?.();
     };
-  }, [room, currentUserId, syncChatNotificationReadState]);
+  }, [room, currentUserId, isFocused, syncChatNotificationReadState]);
+
+  // Recover messages sent while the device was offline and reconnecting.
+  const activeRoomId = room?.id;
+  useEffect(() => {
+    if (!activeRoomId || !isFocused) return;
+    const refreshHistory = () => {
+      joinRoom(activeRoomId);
+      void getMessages(activeRoomId).then(({ items }) => {
+        setMessages((current) => mergeMessages(current, items));
+      }).catch(() => undefined);
+    };
+    const offConnect = onSocketConnect(refreshHistory);
+    return offConnect;
+  }, [activeRoomId, isFocused]);
 
   const listItems = useMemo(() => buildListItems(messages), [messages]);
 
