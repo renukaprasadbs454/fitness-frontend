@@ -7,12 +7,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { RootStackParamList } from "@/types/navigation";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { BackButton } from "@/components/BackButton";
-import { WorkoutVideoPlayer } from "@/components/WorkoutVideoPlayer";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { completeWorkout, getWorkoutById, scheduleWorkout, type ExerciseDetail, type WorkoutPlan } from "@/services/workout.service";
+import { completeWorkout, getWorkoutById, type ExerciseDetail, type WorkoutPlan } from "@/services/workout.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
-import { InputField } from "@/components/InputField";
 import { getWorkoutImage } from "@/utils/workoutImages";
 import { resolveMediaUrl } from "@/services/apiClient";
 import { RemoteImage } from "@/components/RemoteImage";
@@ -31,17 +29,8 @@ function formatElapsed(seconds: number) {
   return `${mm}:${ss}`;
 }
 
-function getWorkoutVideoUrl(workout: WorkoutPlan): string {
-  if (workout.videoUrl && workout.videoUrl.trim() !== "") {
-    return resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl;
-  }
-  const query = (workout.title || workout.category || "workout").toLowerCase().trim();
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-}
-
-function getExerciseVideoUrl(exercise: ExerciseDetail): string {
-  const query = `${exercise.name} exercise tutorial`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+function getExerciseVideoUrl(exercise: ExerciseDetail): string | undefined {
+  return exercise.videoUrl ? resolveMediaUrl(exercise.videoUrl) ?? exercise.videoUrl : undefined;
 }
 
 export function WorkoutDetailsScreen() {
@@ -51,25 +40,14 @@ export function WorkoutDetailsScreen() {
   const [error, setError] = useState<string>();
 
   const [sessionActive, setSessionActive] = useState(false);
-  const [completedExercises, setCompletedExercises] = useState<Record<string, boolean>>({});
+  const [completedReps, setCompletedReps] = useState<Record<string, number>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [startedAt, setStartedAt] = useState<number>();
   const [isFinishing, setIsFinishing] = useState(false);
   const [isDone, setIsDone] = useState(false);
+  const [workoutCaloriesBurned, setWorkoutCaloriesBurned] = useState<number>();
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  // Local calendar date (toISOString is UTC, which gave "today" between midnight and 5:30 AM in India).
-  const tomorrow = new Date(Date.now() + 86400000);
-  const tomorrowLocal = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
-  const [scheduleDate, setScheduleDate] = useState(tomorrowLocal);
-  const [scheduleTime, setScheduleTime] = useState("07:00");
-  const [scheduleError, setScheduleError] = useState<string>();
-  const [scheduleSuccess, setScheduleSuccess] = useState<string>();
-  const [isScheduling, setIsScheduling] = useState(false);
-  // Time availability handled locally for now
-  const [availableFrom, setAvailableFrom] = useState("07:00");
-  const [availableTo, setAvailableTo] = useState("20:00");
-  const [availabilitySaved, setAvailabilitySaved] = useState<string>();
   // Day/Meal UI
   const [selectedDay, setSelectedDay] = useState(0);
   const [previewExercise, setPreviewExercise] = useState<ExerciseDetail>();
@@ -92,15 +70,15 @@ export function WorkoutDetailsScreen() {
       if (!active || !saved) return;
       setStartedAt(saved.startedAt);
       setElapsedSeconds(Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000)));
-      setCompletedExercises(saved.completedExercises);
+      setCompletedReps(saved.completedReps);
       setSessionActive(true);
     });
     return () => { active = false; };
   }, [route.params.workoutId]);
 
   useEffect(() => {
-    if (sessionActive && startedAt) void saveWorkoutSession(route.params.workoutId, { startedAt, completedExercises });
-  }, [sessionActive, startedAt, completedExercises, route.params.workoutId]);
+    if (sessionActive && startedAt) void saveWorkoutSession(route.params.workoutId, { startedAt, completedReps });
+  }, [sessionActive, startedAt, completedReps, route.params.workoutId]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -110,62 +88,28 @@ export function WorkoutDetailsScreen() {
   }, [startedAt]);
 
   const handleOpenVideo = () => {
-    if (!workout) return;
-    const url = getWorkoutVideoUrl(workout);
-    Linking.openURL(url);
+    if (!workout?.videoUrl) return;
+    Linking.openURL(resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl);
   };
 
   const handleStart = () => {
     const start = Date.now();
     setStartedAt(start);
-    void saveWorkoutSession(route.params.workoutId, { startedAt: start, completedExercises: {} });
+    void saveWorkoutSession(route.params.workoutId, { startedAt: start, completedReps: {} });
     setSessionActive(true);
-    setCompletedExercises({});
+    setCompletedReps({});
     setElapsedSeconds(0);
     setIsDone(false);
+    setWorkoutCaloriesBurned(undefined);
   };
 
-  const toggleExercise = (exerciseId: string) => {
-    setCompletedExercises((current) => {
-      const next = { ...current, [exerciseId]: !current[exerciseId] };
-      if (startedAt) void saveWorkoutSession(route.params.workoutId, { startedAt, completedExercises: next });
+  const updateExerciseReps = (exerciseId: string, delta: number, targetReps: number) => {
+    setCompletedReps((current) => {
+      const nextCount = Math.max(0, Math.min(targetReps || 10000, (current[exerciseId] ?? 0) + delta));
+      const next = { ...current, [exerciseId]: nextCount };
+      if (startedAt) void saveWorkoutSession(route.params.workoutId, { startedAt, completedReps: next });
       return next;
     });
-  };
-
-  const handleSchedule = async () => {
-    if (!workout) return;
-
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(scheduleDate.trim());
-    const timeMatch = /^(\d{2}):(\d{2})$/.exec(scheduleTime.trim());
-    if (!match || !timeMatch) {
-      setScheduleError("Enter a valid date (YYYY-MM-DD) and time (HH:MM).");
-      setScheduleSuccess(undefined);
-      return;
-    }
-
-    const [, year, month, day] = match;
-    const [, hour, minute] = timeMatch;
-    const when = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
-
-    if (Number.isNaN(when.getTime()) || when.getTime() < Date.now()) {
-      setScheduleError("Pick a date and time in the future.");
-      setScheduleSuccess(undefined);
-      return;
-    }
-
-    setIsScheduling(true);
-    setScheduleError(undefined);
-    setScheduleSuccess(undefined);
-
-    try {
-      await scheduleWorkout(workout.id, when.toISOString());
-      setScheduleSuccess(`Scheduled for ${when.toLocaleString()}.`);
-    } catch (err) {
-      setScheduleError(getAuthErrorMessage(err, "Unable to schedule this workout."));
-    } finally {
-      setIsScheduling(false);
-    }
   };
 
   const handleFinish = async () => {
@@ -175,7 +119,11 @@ export function WorkoutDetailsScreen() {
     setError(undefined);
 
     try {
-      await completeWorkout(workout.id);
+      const result = await completeWorkout(workout.id, workout.exerciseDetails.map((exercise) => ({
+        exerciseId: exercise.id,
+        repsCompleted: completedReps[exercise.id] ?? 0
+      })));
+      setWorkoutCaloriesBurned(result.caloriesBurned);
       clearInterval(intervalRef.current);
       await clearWorkoutSession(workout.id);
       setStartedAt(undefined);
@@ -208,7 +156,12 @@ export function WorkoutDetailsScreen() {
   }
 
   const totalExercises = workout.exerciseDetails.length;
-  const doneCount = Object.values(completedExercises).filter(Boolean).length;
+  const doneCount = workout.exerciseDetails.filter((exercise) => {
+    const target = (exercise.sets ?? 1) * (exercise.reps ?? 0);
+    return target > 0 && (completedReps[exercise.id] ?? 0) >= target;
+  }).length;
+  const caloriesSoFar = Math.round(workout.exerciseDetails.reduce((sum, exercise) =>
+    sum + (completedReps[exercise.id] ?? 0) * (exercise.caloriesPerRep ?? 0), 0));
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
@@ -276,19 +229,17 @@ export function WorkoutDetailsScreen() {
             </View>
 
             {/* Quick Video Chip */}
-            <Pressable
+            {workout.videoUrl ? <Pressable
               onPress={handleOpenVideo}
               className="flex-row items-center rounded-[22px] bg-red-600 px-4 py-3.5 shadow-md shadow-red-600/30 active:opacity-90"
             >
               <MaterialCommunityIcons name="youtube" size={20} color="#ffffff" />
               <Text className="ml-2 text-xs font-bold text-white uppercase tracking-wider">Video</Text>
-            </Pressable>
+            </Pressable> : null}
           </View>
 
-          {/* ── VIDEO PLAYER / YOUTUBE CARD ────────────────── */}
+          {/* Only show a video action when an admin has added a link to this plan. */}
           {workout.videoUrl ? (
-            <WorkoutVideoPlayer videoUrl={resolveMediaUrl(workout.videoUrl) ?? workout.videoUrl} accent={workout.accent} />
-          ) : (
             <Pressable
               onPress={handleOpenVideo}
               className="mb-6 flex-row items-center justify-between rounded-[24px] bg-red-50 border border-red-100 p-4 shadow-soft active:bg-red-100/60"
@@ -299,64 +250,13 @@ export function WorkoutDetailsScreen() {
                 </View>
                 <View>
                   <Text className="text-base font-bold text-slate-900">Watch Video</Text>
-                  <Text className="text-xs text-slate-500">Search "{workout.title}" on YouTube</Text>
+                  <Text className="text-xs text-slate-500">Open the video added for this workout</Text>
                 </View>
               </View>
               <View className="rounded-full bg-red-600 px-4 py-2 shadow-sm">
                 <Text className="text-xs font-bold text-white uppercase tracking-wider">Video</Text>
               </View>
             </Pressable>
-          )}
-
-          {/* ── SCHEDULE CARD (hidden during active session) ── */}
-          {!sessionActive ? (
-            <View className="mb-6 rounded-[24px] bg-white p-5 shadow-soft shadow-slate-900/5">
-              <Text className="mb-3 text-base font-semibold text-slate-900">Schedule This Workout</Text>
-              <View className="flex-row">
-                <View className="mr-3 flex-1">
-                  <InputField
-                    label="Date"
-                    placeholder="YYYY-MM-DD"
-                    value={scheduleDate}
-                    onChangeText={setScheduleDate}
-                  />
-                </View>
-                <View className="flex-1">
-                  <InputField
-                    label="Time"
-                    placeholder="HH:MM"
-                    value={scheduleTime}
-                    onChangeText={setScheduleTime}
-                  />
-                </View>
-              </View>
-              <View className="mt-4">
-                <Text className="mb-2 text-sm font-semibold text-slate-900">Time Availability</Text>
-                <View className="flex-row">
-                  <View className="mr-3 flex-1">
-                    <InputField label="Available From" placeholder="HH:MM" value={availableFrom} onChangeText={setAvailableFrom} />
-                  </View>
-                  <View className="flex-1">
-                    <InputField label="Available To" placeholder="HH:MM" value={availableTo} onChangeText={setAvailableTo} />
-                  </View>
-                </View>
-                <View className="mt-3 flex-col items-start">
-                  <Pressable
-                    onPress={() => {
-                      setAvailabilitySaved(`Saved from ${availableFrom} to ${availableTo}`);
-                      setTimeout(() => setAvailabilitySaved(undefined), 3000);
-                    }}
-                    className="rounded-full bg-primary px-4 py-2"
-                  >
-                    <Text className="font-semibold text-white">Save Availability</Text>
-                  </Pressable>
-                  {availabilitySaved ? <Text className="mt-2 text-sm text-emerald-600">{availabilitySaved}</Text> : null}
-                </View>
-              </View>
-              {scheduleError ? <Text className="mb-3 px-2 text-sm text-orange-500">{scheduleError}</Text> : null}
-              {scheduleSuccess ? <Text className="mb-3 px-2 text-sm text-emerald-600">{scheduleSuccess}</Text> : null}
-              <View className="mt-3"><PrimaryButton title="Schedule Workout" onPress={handleSchedule} loading={isScheduling} /></View>
-            </View>
           ) : null}
 
           {/* ── LIVE SESSION TIMER ───────────────────────────── */}
@@ -365,6 +265,7 @@ export function WorkoutDetailsScreen() {
               <Text className="text-xs font-semibold uppercase tracking-[1.2px] text-muted">Elapsed Time</Text>
               <Text className="mt-1 text-4xl font-bold tracking-tight text-text">{formatElapsed(elapsedSeconds)}</Text>
               <Text className="mt-2 text-sm text-muted">{doneCount} of {totalExercises} exercises done</Text>
+              <Text className="mt-1 text-sm font-semibold text-emerald-700">About {caloriesSoFar} kcal from completed reps</Text>
             </View>
           ) : null}
 
@@ -397,34 +298,35 @@ export function WorkoutDetailsScreen() {
               const iconConfig = getExerciseIcon(exercise, workout.category);
 
               return (
-                <Pressable
+                <View
                   key={exercise.id}
-                  onPress={() => setPreviewExercise(exercise)}
                   className="mb-3 flex-row items-center justify-between rounded-[24px] bg-white p-4 shadow-soft shadow-slate-900/5"
                 >
-                  <View className="flex-1 flex-row items-center pr-3">
+                  <Pressable onPress={() => setPreviewExercise(exercise)} className="flex-1 flex-row items-center pr-3">
                     <View className="mr-3 h-11 w-11 items-center justify-center rounded-[16px]" style={{ backgroundColor: iconConfig.bg }}>
                       <MaterialCommunityIcons name={iconConfig.icon} size={20} color={iconConfig.color} />
                     </View>
                     <View className="flex-1">
                       <Text className="text-sm font-semibold text-slate-800">{exercise.name}</Text>
                       {exercise.sets || exercise.reps ? (
-                        <Text className="mt-1 text-xs text-muted">{exercise.sets ?? "-"} sets × {exercise.reps ?? "-"} reps</Text>
+                        <Text className="mt-1 text-xs text-muted">{exercise.sets ?? "-"} sets × {exercise.reps ?? "-"} reps{exercise.caloriesPerRep != null ? ` · ${exercise.caloriesPerRep} kcal/rep` : ""}</Text>
                       ) : null}
                     </View>
-                  </View>
+                  </Pressable>
                   {sessionActive ? (
-                    <Pressable onPress={() => toggleExercise(exercise.id)} hitSlop={10}>
-                      <MaterialCommunityIcons
-                        name={completedExercises[exercise.id] ? "check-circle" : "checkbox-blank-circle-outline"}
-                        size={26}
-                        color={completedExercises[exercise.id] ? "#22C55E" : "#94A3B8"}
-                      />
-                    </Pressable>
+                    <View className="flex-row items-center">
+                      <Pressable onPress={() => updateExerciseReps(exercise.id, -1, (exercise.sets ?? 1) * (exercise.reps ?? 0))} hitSlop={8} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100">
+                        <MaterialCommunityIcons name="minus" size={19} color="#475569" />
+                      </Pressable>
+                      <Text className="mx-2 min-w-12 text-center text-xs font-bold text-slate-700">{completedReps[exercise.id] ?? 0}/{(exercise.sets ?? 1) * (exercise.reps ?? 0)}</Text>
+                      <Pressable onPress={() => updateExerciseReps(exercise.id, 1, (exercise.sets ?? 1) * (exercise.reps ?? 0))} hitSlop={8} className="h-9 w-9 items-center justify-center rounded-full bg-primary">
+                        <MaterialCommunityIcons name="plus" size={19} color="#ffffff" />
+                      </Pressable>
+                    </View>
                   ) : (
                     <MaterialCommunityIcons name="chevron-right" size={22} color="#CBD5E1" />
                   )}
-                </Pressable>
+                </View>
               );
             });
           })()}
@@ -452,6 +354,7 @@ export function WorkoutDetailsScreen() {
             <View className="mt-2 items-center rounded-[24px] bg-emerald-50 p-5">
               <MaterialCommunityIcons name="check-decagram" size={32} color="#22C55E" />
               <Text className="mt-2 text-base font-semibold text-emerald-700">Workout completed!</Text>
+              <Text className="mt-1 text-sm text-emerald-700">{workoutCaloriesBurned ?? 0} kcal added to today’s calories</Text>
             </View>
           ) : sessionActive ? (
             <PrimaryButton title="Finish Workout" onPress={handleFinish} loading={isFinishing} />
@@ -473,7 +376,9 @@ export function WorkoutDetailsScreen() {
             <Pressable onPress={(e) => e.stopPropagation()} className="rounded-t-[32px] bg-white px-6 pb-8 pt-4">
               <View className="mb-5 h-1.5 w-12 self-center rounded-full bg-slate-200" />
 
-              {(() => {
+              {previewExercise.imageUrl ? (
+                <RemoteImage uri={resolveMediaUrl(previewExercise.imageUrl) ?? previewExercise.imageUrl} className="mb-5 h-40 rounded-[24px]" accessibilityLabel={`${previewExercise.name} exercise`} />
+              ) : (() => {
                 const iconConfig = getExerciseIcon(previewExercise, workout.category);
                 const heroImage = getWorkoutImage(workout.category || workout.title);
 
@@ -515,13 +420,13 @@ export function WorkoutDetailsScreen() {
                 ) : null}
               </View>
 
-              <Pressable
-                onPress={() => Linking.openURL(getExerciseVideoUrl(previewExercise))}
+              {getExerciseVideoUrl(previewExercise) ? <Pressable
+                onPress={() => { const url = getExerciseVideoUrl(previewExercise); if (url) void Linking.openURL(url); }}
                 className="mt-2 flex-row items-center justify-center rounded-[20px] bg-red-600 px-5 py-4 active:opacity-90"
               >
                 <MaterialCommunityIcons name="youtube" size={20} color="#ffffff" />
                 <Text className="ml-2 text-sm font-bold uppercase tracking-wider text-white">Watch Tutorial</Text>
-              </Pressable>
+              </Pressable> : null}
 
               <Pressable onPress={() => setPreviewExercise(undefined)} className="mt-3 items-center py-3">
                 <Text className="text-sm font-semibold text-muted">Close</Text>

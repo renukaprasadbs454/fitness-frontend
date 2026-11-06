@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
 import { createAppointment } from "@/services/appointment.service";
 import { createRoom } from "@/services/chat.service";
-import { getCoaches, getCoachAvailability, type Coach, type CoachAvailabilitySlot, type DayOfWeek } from "@/services/coach.service";
+import { getCoaches, getCoachAvailability, getCoachBookingWindows, type Coach, type CoachAvailabilitySlot, type CoachBookedWindow, type DayOfWeek } from "@/services/coach.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { getFavoriteCoachIds, setCoachFavorite } from "@/services/engagement.service";
 import MaterialCommunityIcons from "@/components/Icon";
@@ -20,15 +20,15 @@ import { useAppStore } from "@/store/appStore";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "Booking">;
 
-const sessionTypes = ["Strength Training", "Fat Loss", "Nutrition Consultation"];
-const durations = [30, 45, 60];
+const sessionTypes = ["Strength Training", "Fat Loss", "Nutrition Consultation", "Psychologist Consultation"];
+const SESSION_DURATIONS = [45, 60] as const;
 const DAY_NAMES: DayOfWeek[] = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 type Route = RouteProp<RootStackParamList, "Booking">;
 
-type TimeSlotOption = { key: string; startTime: string; endTime: string };
+type TimeSlotOption = { key: string; startTime: string; endTime: string; booked?: boolean };
 
-const SLOTS_PER_WINDOW = 5;
+const BOOKING_DAYS = 28;
 
 function toMinutes(hhmm: string) {
   const [h, m] = hhmm.split(":").map(Number);
@@ -41,25 +41,34 @@ function toHHMM(totalMinutes: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-// Coach availability is stored as one broad window per day (e.g. 07:00-22:00).
-// Turn that into a handful of concrete, pickable start times sized to the
-// currently selected session duration, evenly spread across the window.
-function buildTimeSlots(windows: CoachAvailabilitySlot[], durationMinutes: number): TimeSlotOption[] {
+// Only create slots inside active coach windows. Each candidate starts on a
+// 30-minute cadence; overlapping appointments remain visible but cannot be selected.
+function buildTimeSlots(windows: CoachAvailabilitySlot[], date: Date, durationMinutes: number, bookings: CoachBookedWindow[] = []): TimeSlotOption[] {
   const options: TimeSlotOption[] = [];
+  const now = new Date();
 
   windows.forEach((window, windowIdx) => {
     const windowStart = toMinutes(window.startTime);
     const windowEnd = toMinutes(window.endTime);
     const usable = windowEnd - windowStart - durationMinutes;
     if (usable < 0) return;
-
-    const count = usable === 0 ? 1 : Math.min(SLOTS_PER_WINDOW, Math.floor(usable / 15) + 1);
-
-    for (let i = 0; i < count; i++) {
-      const rawOffset = count === 1 ? 0 : (usable * i) / (count - 1);
-      const offset = Math.round(rawOffset / 15) * 15;
-      const start = windowStart + offset;
-      options.push({ key: `${windowIdx}-${i}`, startTime: toHHMM(start), endTime: toHHMM(start + durationMinutes) });
+    for (let start = windowStart; start <= windowStart + usable; start += 30) {
+      const startTime = toHHMM(start);
+      const selectedDateTime = new Date(date);
+      const [hours, minutes] = startTime.split(":").map(Number);
+      selectedDateTime.setHours(hours, minutes, 0, 0);
+      if (selectedDateTime <= now) continue;
+      const end = start + durationMinutes;
+      const startsAt = new Date(date);
+      startsAt.setHours(Math.floor(start / 60), start % 60, 0, 0);
+      const endsAt = new Date(date);
+      endsAt.setHours(Math.floor(end / 60), end % 60, 0, 0);
+      const overlapsBooking = bookings.some((booking) => {
+        const bookedStart = new Date(booking.scheduledAt);
+        const bookedEnd = new Date(bookedStart.getTime() + booking.durationMinutes * 60000);
+        return startsAt < bookedEnd && endsAt > bookedStart;
+      });
+      options.push({ key: `${windowIdx}-${start}`, startTime, endTime: toHHMM(end), booked: overlapsBooking });
     }
   });
 
@@ -99,18 +108,69 @@ export function BookingScreen() {
   };
   const [coachId, setCoachId] = useState<string | undefined>(assignedCoachId ?? route.params?.coachId);
   const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
+  const [bookedWindows, setBookedWindows] = useState<CoachBookedWindow[]>([]);
+  const [durationMinutes, setDurationMinutes] = useState<number>(60);
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
-  const [dateOffset, setDateOffset] = useState(0); // 0=today,1=tomorrow
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  });
   const [selectedSlot, setSelectedSlot] = useState<TimeSlotOption>();
-  const [duration, setDuration] = useState(durations[0]);
   const [isLoadingCoaches, setIsLoadingCoaches] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
 
-  const date = new Date();
-  date.setDate(date.getDate() + dateOffset);
+  const date = selectedDate;
   const dateLabel = date.toDateString();
   const dayOfWeek = DAY_NAMES[date.getDay()];
+
+  const loadCoaches = async () => {
+    const [{ items }, favorites] = await Promise.all([getCoaches({ limit: 100 }), getFavoriteCoachIds().catch(() => [] as string[])]);
+    setFavoriteIds(favorites);
+    setCoaches(items);
+    if (!assignedCoachId && !route.params?.coachId) {
+      setCoachId((current) => current && items.some((coach) => coach.id === current)
+        ? current
+        : (items.find((coach) => favorites.includes(coach.id)) ?? items[0])?.id);
+    }
+  };
+
+  const refreshBooking = async () => {
+    setRefreshing(true);
+    try {
+      await loadCoaches();
+      if (coachId) await loadCoachBookingData(coachId);
+    } catch {
+      setError("Could not refresh coaches and availability. Please try again.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const dateOptions = useMemo(() => Array.from({ length: BOOKING_DAYS }, (_, index) => {
+    const option = new Date();
+    option.setHours(0, 0, 0, 0);
+    option.setDate(option.getDate() + index);
+    return option;
+  }), []);
+
+  const bookingRange = useMemo(() => {
+    const from = new Date(dateOptions[0]);
+    const to = new Date(dateOptions[dateOptions.length - 1]);
+    to.setDate(to.getDate() + 1);
+    return { from, to };
+  }, [dateOptions]);
+
+  const loadCoachBookingData = async (id: string) => {
+    const [slots, bookings] = await Promise.all([
+      getCoachAvailability(id),
+      getCoachBookingWindows(id, bookingRange.from, bookingRange.to)
+    ]);
+    setAvailability(slots);
+    setBookedWindows(bookings);
+  };
 
   useEffect(() => {
     if (assignedCoachId) {
@@ -120,13 +180,7 @@ export function BookingScreen() {
     }
     // Always load the directory so assigned users can review every coach.
     // Assigned coach remains the only selectable coach for existing clients.
-    Promise.all([getCoaches({ limit: 100 }), getFavoriteCoachIds().catch(() => [] as string[])])
-      .then(([{ items }, favorites]) => {
-        setFavoriteIds(favorites);
-        setCoaches(items);
-        // First-time users can book any coach; default to a favourite, then the first.
-        if (!assignedCoachId && !route.params?.coachId) setCoachId((items.find((c) => favorites.includes(c.id)) ?? items[0])?.id);
-      })
+    loadCoaches()
       .catch(() => undefined)
       .finally(() => setIsLoadingCoaches(false));
   }, [assignedCoachId, route.params?.coachId]);
@@ -134,13 +188,16 @@ export function BookingScreen() {
   useEffect(() => {
     if (!coachId) return;
     setSelectedSlot(undefined);
-    getCoachAvailability(coachId)
-      .then((items) => setAvailability(items))
-      .catch(() => setAvailability([]));
-  }, [coachId]);
+    loadCoachBookingData(coachId)
+      .catch(() => { setAvailability([]); setBookedWindows([]); });
+  }, [coachId, bookingRange]);
 
   const slotsForDay = availability.filter((slot) => slot.isActive && slot.dayOfWeek === dayOfWeek);
-  const timeSlots = useMemo(() => buildTimeSlots(slotsForDay, duration), [slotsForDay, duration]);
+  const bookingsForDay = bookedWindows.filter((booking) => new Date(booking.scheduledAt).toDateString() === date.toDateString());
+  const timeSlots = useMemo(() => {
+    return buildTimeSlots(slotsForDay, date, durationMinutes, bookingsForDay)
+      .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+  }, [slotsForDay, date, durationMinutes, bookedWindows]);
 
   useEffect(() => {
     setSelectedSlot((prev) => (prev && timeSlots.some((t) => t.startTime === prev.startTime) ? prev : undefined));
@@ -164,7 +221,7 @@ export function BookingScreen() {
         coachId,
         title: sessionType,
         scheduledAt: scheduledAt.toISOString(),
-        durationMinutes: duration
+        durationMinutes
       });
 
       // Best-effort: open a chat room with this coach so the user can
@@ -232,7 +289,11 @@ export function BookingScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
-      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-32 pt-5">
+      <ScrollView
+        className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`}
+        contentContainerClassName="px-5 pb-32 pt-5"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshBooking} tintColor="#2563EB" colors={["#2563EB"]} />}
+      >
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Book Session</Text>
         <Text className="mb-6 text-sm leading-6 text-muted">Quickly schedule a session with your coach.</Text>
 
@@ -262,45 +323,66 @@ export function BookingScreen() {
           ))}
         </View>
 
-        <SectionHeader title="Date" />
-        <View className="mb-4 rounded-[20px] bg-white p-4 flex-row">
-          <Pressable onPress={() => setDateOffset(0)} className={`mr-3 rounded-lg p-3 ${dateOffset === 0 ? "bg-primary" : "bg-slate-100"}`}>
-            <Text className={`${dateOffset === 0 ? "text-white" : "text-slate-800"}`}>Today</Text>
-            <Text className="text-xs text-slate-600">{new Date().toDateString()}</Text>
-          </Pressable>
-          <Pressable onPress={() => setDateOffset(1)} className={`rounded-lg p-3 ${dateOffset === 1 ? "bg-primary" : "bg-slate-100"}`}>
-            <Text className={`${dateOffset === 1 ? "text-white" : "text-slate-800"}`}>Tomorrow</Text>
-            <Text className="text-xs text-slate-600">{new Date(Date.now() + 86400000).toDateString()}</Text>
-          </Pressable>
+        <SectionHeader title="Date" subtitle="Green dates have an opening for the selected duration; red dates have no free time." />
+        <View className="mb-4 rounded-[20px] bg-white p-3">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="pr-2">
+            {dateOptions.map((option) => {
+              const dayWindows = availability.filter((slot) => slot.isActive && slot.dayOfWeek === DAY_NAMES[option.getDay()]);
+              const dayBookings = bookedWindows.filter((booking) => new Date(booking.scheduledAt).toDateString() === option.toDateString());
+              const generatedSlots = buildTimeSlots(dayWindows, option, durationMinutes, dayBookings);
+              const available = generatedSlots.some((slot) => !slot.booked);
+              const fullyBooked = generatedSlots.length > 0 && !available;
+              const isSelected = option.toDateString() === date.toDateString();
+              const label = option.toDateString() === new Date().toDateString() ? "Today" : option.toLocaleDateString(undefined, { weekday: "short" });
+              return (
+                <Pressable
+                  key={option.toISOString()}
+                  onPress={() => { setSelectedDate(option); setSelectedSlot(undefined); }}
+                  className={`mr-2 min-w-[68px] items-center rounded-xl border px-3 py-2 ${isSelected ? "border-primary bg-primary" : available ? "border-emerald-200 bg-emerald-50" : "border-red-100 bg-red-50"}`}
+                >
+                  <Text className={`text-xs font-semibold ${isSelected ? "text-white" : available ? "text-emerald-700" : "text-red-400"}`}>{label}</Text>
+                  <Text className={`mt-1 text-base font-bold ${isSelected ? "text-white" : available ? "text-emerald-800" : "text-red-500"}`}>{option.getDate()}</Text>
+                  <Text className={`text-[10px] ${isSelected ? "text-blue-100" : available ? "text-emerald-600" : "text-red-400"}`}>{available ? "Available" : fullyBooked ? "Booked" : "Unavailable"}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
 
-        <SectionHeader title="Duration" />
-        <View className="mb-4 rounded-[20px] bg-white p-4 flex-row">
-          {durations.map((d) => (
-            <Pressable key={d} onPress={() => setDuration(d)} className={`mr-3 rounded-lg p-3 ${duration === d ? "bg-primary" : "bg-slate-100"}`}>
-              <Text className={`${duration === d ? "text-white" : "text-slate-800"}`}>{d} mins</Text>
+        <SectionHeader title="Duration" subtitle="Choose a 45- or 60-minute session." />
+        <View className="mb-4 flex-row rounded-[20px] bg-white p-3">
+          {SESSION_DURATIONS.map((minutes) => (
+            <Pressable
+              key={minutes}
+              onPress={() => { setDurationMinutes(minutes); setSelectedSlot(undefined); }}
+              className={`mr-2 rounded-xl px-4 py-3 ${durationMinutes === minutes ? "bg-primary" : "bg-slate-100"}`}
+            >
+              <Text className={`font-semibold ${durationMinutes === minutes ? "text-white" : "text-slate-700"}`}>{minutes} minutes</Text>
             </Pressable>
           ))}
         </View>
 
         <SectionHeader title="Time" />
         <View className="mb-6 rounded-[20px] bg-white p-4">
-          {slotsForDay.length === 0 ? (
-            <Text className="text-sm text-slate-500">No availability for {dateLabel}.</Text>
-          ) : timeSlots.length === 0 ? (
-            <Text className="text-sm text-slate-500">No {duration}-min slots fit this coach's hours on {dateLabel}. Try a shorter duration.</Text>
-          ) : (
+          {timeSlots.length > 0 ? (
             timeSlots.map((slot) => (
               <Pressable
                 key={slot.key}
-                onPress={() => setSelectedSlot(slot)}
-                className={`mb-2 rounded-lg p-3 ${selectedSlot?.startTime === slot.startTime ? "bg-primary" : "bg-slate-100"}`}
+                onPress={() => { if (!slot.booked) setSelectedSlot(slot); }}
+                disabled={slot.booked}
+                accessibilityState={{ disabled: Boolean(slot.booked), selected: selectedSlot?.startTime === slot.startTime }}
+                className={`mb-2 flex-row items-center justify-between rounded-lg p-3 ${slot.booked ? "bg-amber-50" : selectedSlot?.startTime === slot.startTime ? "bg-primary" : "bg-slate-100"}`}
               >
                 <Text className={`${selectedSlot?.startTime === slot.startTime ? "text-white" : "text-slate-800"}`}>
                   {slot.startTime} – {slot.endTime}
                 </Text>
+                {slot.booked ? <Text className="text-xs font-semibold text-amber-700">Session booked</Text> : null}
               </Pressable>
             ))
+          ) : slotsForDay.length === 0 ? (
+            <Text className="text-sm text-slate-500">No coach availability for {dateLabel}.</Text>
+          ) : (
+            <Text className="text-sm text-slate-500">No {durationMinutes}-minute sessions are available on {dateLabel}. Choose a green date or another coach.</Text>
           )}
         </View>
 

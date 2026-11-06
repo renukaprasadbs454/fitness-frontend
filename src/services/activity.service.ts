@@ -18,10 +18,10 @@ export type StepLog = {
 export type ActivityReport = {
   range: string;
   since: string;
-  totals: { steps: number; calories: number; activeMinutes: number; distanceKm: number; workoutsCompleted: number };
+  totals: { steps: number; calories: number; activityCalories: number; workoutCalories: number; activeMinutes: number; distanceKm: number; workoutsCompleted: number };
   averages: { stepsPerDay: number };
   daysLogged: number;
-  dailyBreakdown: Array<{ date: string; steps: number; caloriesBurned: number | null; activeMinutes: number | null }>;
+  dailyBreakdown: Array<{ date: string; steps: number; caloriesBurned: number | null; activityCalories: number; workoutCalories: number; activeMinutes: number | null }>;
   recentActivity: string[];
 };
 

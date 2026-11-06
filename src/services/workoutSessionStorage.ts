@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 
 export type WorkoutSessionState = {
   startedAt: number;
-  completedExercises: Record<string, boolean>;
+  completedReps: Record<string, number>;
 };
 
 const keyFor = (workoutId: string) => `fitnerve.workout.session.${workoutId}`;
@@ -14,10 +14,10 @@ export async function readWorkoutSession(workoutId: string): Promise<WorkoutSess
       ? globalThis.localStorage?.getItem(keyFor(workoutId)) ?? null
       : await SecureStore.getItemAsync(keyFor(workoutId));
     if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<WorkoutSessionState>;
-    return typeof value.startedAt === "number"
-      ? { startedAt: value.startedAt, completedExercises: value.completedExercises ?? {} }
-      : null;
+    const value = JSON.parse(raw) as Partial<WorkoutSessionState> & { completedExercises?: Record<string, boolean> };
+    if (typeof value.startedAt !== "number") return null;
+    const legacyReps = Object.fromEntries(Object.entries(value.completedExercises ?? {}).filter(([, done]) => done).map(([id]) => [id, 1]));
+    return { startedAt: value.startedAt, completedReps: value.completedReps ?? legacyReps };
   } catch {
     return null;
   }

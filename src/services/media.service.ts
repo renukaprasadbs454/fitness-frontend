@@ -14,6 +14,8 @@ export type Media = {
   mimeType: string | null;
   sizeBytes: number | null;
   createdAt: string;
+  angle?: "FRONT" | "BACK" | "LEFT" | "RIGHT" | null;
+  sessionId?: string | null;
 };
 
 export async function uploadFile(image: PickedImage, type: MediaType): Promise<Media> {

@@ -188,6 +188,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   const [recommendedPlan, setRecommendedPlan] = useState<WorkoutPlan>();
   const workoutsCompleted = report?.totals.workoutsCompleted ?? 0;
   const progressPercentage = Math.min(100, Math.round((workoutsCompleted / WEEKLY_WORKOUT_GOAL) * 100));
+  const todayReport = report?.dailyBreakdown.find((day) => day.date === new Date().toISOString().slice(0, 10));
 
   const loadTodaySteps = useCallback(
     async (requestPermission: boolean) => {
@@ -294,12 +295,17 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
 
       <SectionHeader
         title="Today's Stats"
-          subtitle="Steps, calories, and active minutes; activity values may be estimated from steps"
+        subtitle="Steps, calories, and active minutes; activity values may be estimated from steps"
         onPressAction={() => navigation.navigate("Activity")}
+        actionBelow
       />
       <View className="mb-3 flex-row">
-        <StatCard label="Steps" value={todaySteps.toLocaleString()} />
-        <StatCard label="Calories" value={report ? report.totals.calories.toLocaleString() : "—"} />
+        <StatCard label="Steps" value={todaySteps.toLocaleString()} detail="Today" />
+        <StatCard
+          label="Calories"
+          value={report ? (todayReport?.caloriesBurned ?? 0).toLocaleString() : "—"}
+          detail={report ? `Steps ${todayReport?.activityCalories ?? 0} · Workouts ${todayReport?.workoutCalories ?? 0} kcal` : undefined}
+        />
       </View>
       <View className="mb-6 flex-row">
         <StatCard label="Active Min" value={report ? String(report.totals.activeMinutes) : "—"} />

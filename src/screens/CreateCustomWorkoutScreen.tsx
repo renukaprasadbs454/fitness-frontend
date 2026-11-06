@@ -92,7 +92,7 @@ export function CreateCustomWorkoutScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
-      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2">
+      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-5 pt-2">
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">New Custom Workout</Text>
         <Text className="mb-6 text-sm leading-6 text-muted">Build your own routine — give it a name, pick a focus, and list the exercises.</Text>
 
@@ -131,10 +131,6 @@ export function CreateCustomWorkoutScreen() {
         <View className="mt-5 rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
           <View className="mb-4 flex-row items-center justify-between">
             <Text className="text-[22px] font-bold tracking-tight text-slate-950">Exercises</Text>
-            <Pressable onPress={addRow} className="flex-row items-center rounded-full bg-primary/10 px-4 py-2">
-              <MaterialCommunityIcons name="plus" size={18} color="#2563EB" />
-              <Text className="ml-1 text-sm font-semibold text-primary">Add</Text>
-            </Pressable>
           </View>
 
           {exercises.map((row, index) => (
@@ -160,10 +156,16 @@ export function CreateCustomWorkoutScreen() {
             </View>
           ))}
 
-          {formError ? <Text className="mb-4 px-2 text-sm text-orange-500">{formError}</Text> : null}
-          <PrimaryButton title="Save Workout" onPress={handleSave} loading={isSaving} />
         </View>
       </ScrollView>
+      <View className="border-t border-border bg-white px-5 pb-3 pt-3">
+        <Pressable onPress={addRow} className="mb-2 flex-row items-center justify-center rounded-2xl border border-primary/30 bg-primary/5 py-3">
+          <MaterialCommunityIcons name="plus" size={18} color="#2563EB" />
+          <Text className="ml-2 font-semibold text-primary">Add exercise</Text>
+        </Pressable>
+        {formError ? <Text className="mb-2 text-center text-sm text-orange-500">{formError}</Text> : null}
+        <PrimaryButton title="Save Workout" onPress={handleSave} loading={isSaving} />
+      </View>
     </SafeAreaView>
   );
 }

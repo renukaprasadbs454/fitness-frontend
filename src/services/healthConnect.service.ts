@@ -236,12 +236,7 @@ export async function getHealthConnectDailyMetrics(): Promise<HealthConnectDaily
     startTime: startOfLocalDay(now).toISOString(),
     endTime: now.toISOString()
   } as const;
-  const [calorieRecords, exerciseRecords] = await Promise.all([
-    safeReadRecords("ActiveCaloriesBurned", { timeRangeFilter: today }),
-    safeReadRecords("ExerciseSession", { timeRangeFilter: today })
-  ]);
-
-  const caloriesBurned = calorieRecords.reduce((total, record) => total + (record.energy?.inKilocalories ?? 0), 0);
+  const exerciseRecords = await safeReadRecords("ExerciseSession", { timeRangeFilter: today });
   const intervals = exerciseRecords
     .map((record) => ({
       start: Math.max(startOfLocalDay(now).getTime(), new Date(record.startTime).getTime()),
@@ -267,7 +262,7 @@ export async function getHealthConnectDailyMetrics(): Promise<HealthConnectDaily
   if (intervals.length) activeSeconds += intervalEnd - intervalStart;
   const activeMinutes = Math.round(activeSeconds / 60);
 
-  return { caloriesBurned, activeMinutes };
+  return { caloriesBurned: 0, activeMinutes };
 }
 
 export async function syncHealthConnectStepSummary(options: { range?: HealthConnectStepRange; requestPermission?: boolean } = {}): Promise<HealthConnectSyncResult> {
@@ -295,11 +290,9 @@ export async function syncHealthConnectStepSummary(options: { range?: HealthConn
     const summary = await readStepTotals(options.range ?? "weekly");
     const dailyMetrics = await getHealthConnectDailyMetrics();
     const today = toLocalDateKey(new Date());
-    // Some step sources do not publish calories or exercise sessions. Keep the
-    // activity cards useful with clearly labelled estimates in that case.
-    const caloriesBurned = dailyMetrics.caloriesBurned > 0
-      ? Math.round(dailyMetrics.caloriesBurned)
-      : Math.round(summary.todaySteps * 0.04);
+    // Keep step calories tied to the step count. Active calories from Health
+    // Connect include workouts and other activities and must not be mixed here.
+    const caloriesBurned = Math.round(summary.todaySteps * 0.04);
     const activeMinutes = dailyMetrics.activeMinutes > 0
       ? dailyMetrics.activeMinutes
       : Math.min(1440, Math.round(summary.todaySteps / 100));

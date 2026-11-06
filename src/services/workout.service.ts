@@ -11,6 +11,9 @@ export type ExerciseDetail = {
   name: string;
   muscleGroup: string | null;
   equipment: string | null;
+  imageUrl: string | null;
+  videoUrl: string | null;
+  caloriesPerRep: number | null;
   sets: number | null;
   reps: number | null;
 };
@@ -65,10 +68,11 @@ export async function getRecommendedWorkouts(): Promise<RecommendedWorkouts> {
   return response.data;
 }
 
-export async function completeWorkout(id: string) {
-  const response = await authedRequest<ApiEnvelope<{ id: string; userId: string; planId: string; completedAt: string }>>({
+export async function completeWorkout(id: string, exerciseReps: { exerciseId: string; repsCompleted: number }[] = []) {
+  const response = await authedRequest<ApiEnvelope<{ id: string; userId: string; planId: string; completedAt: string; caloriesBurned: number | null }>>({
     path: `/workouts/${id}/complete`,
-    method: "POST"
+    method: "POST",
+    body: { exerciseReps }
   });
   return response.data;
 }
@@ -131,6 +135,8 @@ export type CustomWorkoutExercise = {
   name: string;
   muscleGroup: string | null;
   equipment: string | null;
+  imageUrl: string | null;
+  videoUrl: string | null;
   sets: number | null;
   reps: number | null;
 };
@@ -142,6 +148,13 @@ export type CustomWorkout = {
   durationMinutes: number | null;
   difficulty: WorkoutDifficulty | null;
   categoryKey: WorkoutCategoryKey | null;
+  accentColor: string;
+  imageUrl: string | null;
+  videoUrl: string | null;
+  isAvailable: boolean;
+  scheduledAt?: string | null;
+  scheduleType?: "ONCE" | "DAILY" | "WEEKLY";
+  scheduleDays?: string[];
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
@@ -153,6 +166,8 @@ export type CustomWorkoutExerciseInput = {
   name: string;
   muscleGroup?: string;
   equipment?: string;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
   sets?: number;
   reps?: number;
 };

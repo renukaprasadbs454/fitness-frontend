@@ -60,6 +60,16 @@ export async function getCoachAvailability(coachId: string): Promise<CoachAvaila
   return response.data;
 }
 
+export type CoachBookedWindow = { scheduledAt: string; durationMinutes: number };
+
+export async function getCoachBookingWindows(coachId: string, from: Date, to: Date): Promise<CoachBookedWindow[]> {
+  const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+  const response = await authedRequest<ApiEnvelope<CoachBookedWindow[]>>({
+    path: `/coaches/${coachId}/booking-windows?${query}`
+  });
+  return response.data;
+}
+
 export type AvailabilitySlotInput = { dayOfWeek: DayOfWeek; startTime: string; endTime: string; isActive?: boolean };
 
 export async function addAvailabilitySlot(coachId: string, slot: AvailabilitySlotInput): Promise<CoachAvailabilitySlot> {

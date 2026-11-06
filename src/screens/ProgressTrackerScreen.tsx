@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "@/components/Icon";
-import * as Crypto from "expo-crypto";
 import { ChartCard } from "@/components/ChartCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { TransformationPhotoCard } from "@/components/TransformationPhotoCard";
@@ -15,6 +14,7 @@ import { pickImage } from "@/utils/imagePicker";
 import {
   getProgressPhotoSessions,
   getProgressReport,
+  freezeProgressPhotoSet,
   uploadProgressPhoto,
   type PhotoAngle,
   type ProgressPhotoSession,
@@ -36,7 +36,8 @@ export function ProgressTrackerScreen() {
 
   const [report, setReport] = useState<ProgressReport>();
   const [sessions, setSessions] = useState<ProgressPhotoSession[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState(() => Crypto.randomUUID());
+  const [activeSessionId, setActiveSessionId] = useState<string>();
+  const [isSetFrozen, setIsSetFrozen] = useState(false);
   const [uploadingAngle, setUploadingAngle] = useState<UiAngle>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -56,8 +57,10 @@ export function ProgressTrackerScreen() {
     try {
       const data = await getProgressPhotoSessions();
       setSessions(data);
+      return true;
     } catch {
       // Photo history is a bonus view; failing to load it shouldn't block the rest of the screen.
+      return false;
     }
   }, []);
 
@@ -68,27 +71,29 @@ export function ProgressTrackerScreen() {
     }, [loadReport, loadSessions])
   );
 
-  // Read via a ref (not a dependency) so this effect only reacts to a fresh
-  // `sessions` fetch — not to `activeSessionId` changes. Depending on
-  // activeSessionId here made "+ Add New Set" self-defeating: setting a new
-  // id re-ran this effect immediately, saw the new id wasn't in `sessions`
-  // yet (nothing uploaded to it), and snapped straight back to the old
-  // incomplete session.
-  const activeSessionIdRef = useRef(activeSessionId);
-  activeSessionIdRef.current = activeSessionId;
-
   useEffect(() => {
-    // Resume an incomplete set from a previous visit instead of starting an orphaned new one.
-    const stillFresh = !sessions.some((s) => s.sessionId === activeSessionIdRef.current);
-    if (stillFresh && sessions.length > 0 && sessions[0].photos.length < 4) {
-      setActiveSessionId(sessions[0].sessionId);
+    const latest = sessions[0];
+    const isInsideSetWindow = latest && Date.now() - new Date(latest.createdAt).getTime() < 24 * 60 * 60 * 1000;
+    if (!latest || !isInsideSetWindow) {
+      setActiveSessionId(undefined);
+      setIsSetFrozen(false);
+    } else if (latest.frozen) {
+      setActiveSessionId(undefined);
+      setIsSetFrozen(true);
+    } else {
+      setActiveSessionId(latest.sessionId);
+      setIsSetFrozen(false);
     }
   }, [sessions]);
 
   const activeSession = sessions.find((s) => s.sessionId === activeSessionId);
+  const latestSession = sessions[0];
+  const sessionUnlockAt = latestSession ? new Date(latestSession.createdAt).getTime() + 24 * 60 * 60 * 1000 : 0;
+  const remainingMs = Math.max(0, sessionUnlockAt - Date.now());
+  const isWithinSetWindow = remainingMs > 0;
+  const isFrozenWindow = isSetFrozen || Boolean(isWithinSetWindow && latestSession?.frozen);
   const activePhotosByAngle: Partial<Record<UiAngle, string>> = {};
-  // Sorted oldest-first so a re-upload for the same angle (a duplicate row, since
-  // uploads are insert-only) overwrites with the newest photo, not the first one found.
+  // Each angle has one current photo per set; backend replacement deletes the old row.
   [...(activeSession?.photos ?? [])]
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
     .forEach((p) => {
@@ -96,6 +101,13 @@ export function ProgressTrackerScreen() {
     });
 
   const handlePickPhoto = async (angle: UiAngle) => {
+    if (isFrozenWindow && !activeSessionId) {
+      const hours = Math.floor(remainingMs / (60 * 60 * 1000));
+      const minutes = Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000));
+      notify("Please wait before starting a new set", `You can start the next set in ${hours}h ${minutes}m. One set is allowed every 24 hours so your progress comparisons stay meaningful.`);
+      return;
+    }
+
     let image: Awaited<ReturnType<typeof pickImage>>;
     try {
       image = await pickImage();
@@ -111,7 +123,8 @@ export function ProgressTrackerScreen() {
     setUploadingAngle(angle);
 
     try {
-      await uploadProgressPhoto(image, ANGLE_TO_API[angle], activeSessionId);
+      const savedPhoto = await uploadProgressPhoto(image, ANGLE_TO_API[angle], activeSessionId);
+      if (savedPhoto.sessionId) setActiveSessionId(savedPhoto.sessionId);
       await loadSessions();
     } catch (err) {
       // An alert, not the error line at the top of the screen, which is out of view down here.
@@ -121,26 +134,41 @@ export function ProgressTrackerScreen() {
     }
   };
 
-  const handleStartNewSet = () => {
-    setActiveSessionId(Crypto.randomUUID());
+  const handleSaveActiveSet = async () => {
+    if (!activeSessionId || !activeSession || Object.keys(activePhotosByAngle).length === 0) {
+      notify("No photos to save", "Add at least one transformation photo before saving this set.");
+      return;
+    }
+    try {
+      await freezeProgressPhotoSet(activeSessionId);
+      const refreshed = await getProgressPhotoSessions();
+      setSessions(refreshed);
+      setActiveSessionId(undefined);
+      setIsSetFrozen(true);
+    } catch (err) {
+      notify("Couldn't save this set", getAuthErrorMessage(err, "Check your connection and try again."));
+      return;
+    }
+    notify("Set saved", "Your photos are saved and this set is now frozen. You can start a new set after the 24-hour waiting period.");
   };
 
   const handleDeleteActiveSet = () => {
     if (!activeSession) return;
 
     confirmAction(
-      "Delete this photo set?",
-      "This permanently removes the Front, Left, Right, and Back photos in this set. This can't be undone.",
+      "Reset this photo set?",
+      "This removes the photos from the current set. The 24-hour waiting period for your next set will still apply.",
       async () => {
         try {
           await Promise.all(activeSession.photos.map((photo) => deleteMedia(photo.id)));
           await loadSessions();
-          setActiveSessionId(Crypto.randomUUID());
+          setActiveSessionId(undefined);
+          setIsSetFrozen(true);
         } catch (err) {
           notify("Unable to delete", getAuthErrorMessage(err, "Something went wrong. Try again."));
         }
       },
-      "Delete"
+      "Reset"
     );
   };
 
@@ -206,6 +234,7 @@ export function ProgressTrackerScreen() {
           title="Transformation Photos"
           subtitle="Consistent progress capture from every angle"
           actionLabel="View History"
+          actionBelow
           onPressAction={sessions.length > 0 ? () => navigation.navigate("TransformationHistory") : undefined}
         />
         <View className="mb-4 flex-row flex-wrap justify-between">
@@ -238,17 +267,17 @@ export function ProgressTrackerScreen() {
             onPress={() => handlePickPhoto("back")}
           />
         </View>
-        {Object.keys(activePhotosByAngle).length > 0 ? (
+        {Object.keys(activePhotosByAngle).length > 0 && !isFrozenWindow ? (
           <View className="mb-6 flex-row flex-wrap gap-3">
-            <Pressable onPress={handleStartNewSet} className="self-start rounded-full border border-primary bg-white px-5 py-3">
-              <Text className="text-sm font-semibold text-primary">+ Add New Set</Text>
+            <Pressable onPress={handleSaveActiveSet} className="self-start rounded-full border border-primary bg-white px-5 py-3">
+              <Text className="text-sm font-semibold text-primary">Save</Text>
             </Pressable>
             <Pressable
               onPress={handleDeleteActiveSet}
               className="flex-row items-center self-start rounded-full border border-red-200 bg-white px-5 py-3"
             >
               <MaterialCommunityIcons name="trash-can-outline" size={14} color="#DC2626" />
-              <Text className="ml-2 text-sm font-semibold text-red-600">Delete All</Text>
+              <Text className="ml-2 text-sm font-semibold text-red-600">Reset</Text>
             </Pressable>
           </View>
         ) : null}

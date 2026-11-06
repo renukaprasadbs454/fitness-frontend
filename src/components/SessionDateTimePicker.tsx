@@ -57,9 +57,16 @@ function windowsForDay(availability: AvailabilityWindow[], date: Date) {
   return availability.filter((w) => w.isActive !== false && w.dayOfWeek === key);
 }
 
-function fitsWindows(windows: AvailabilityWindow[], hhmm: string, durationMinutes: number) {
-  const start = toMinutes(hhmm);
-  return windows.some((w) => toMinutes(w.startTime) <= start && toMinutes(w.endTime) >= start + durationMinutes);
+function startsWithinWindows(windows: AvailabilityWindow[], durationMinutes: number) {
+  const starts = new Set<string>();
+  windows.forEach((window) => {
+    const start = toMinutes(window.startTime);
+    const lastStart = toMinutes(window.endTime) - durationMinutes;
+    for (let minute = start; minute <= lastStart; minute += 30) {
+      starts.add(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
+    }
+  });
+  return [...starts].sort();
 }
 
 type Props = {
@@ -82,7 +89,9 @@ type Props = {
 
 export function SessionDateTimePicker({ date, time, onChangeDate, onChangeTime, days = 28, availability, durationMinutes = 45 }: Props) {
   const today = useMemo(() => startOfDay(new Date()), []);
-  const restricted = Boolean(availability && availability.length > 0);
+  // undefined means an unrestricted picker for a coach; an empty list means
+  // the client has no bookable coach windows and must not see generic times.
+  const restricted = availability !== undefined;
 
   const dayOptions = useMemo(
     () =>
@@ -94,15 +103,14 @@ export function SessionDateTimePicker({ date, time, onChangeDate, onChangeTime, 
     [today, days]
   );
 
-  // Times offered for the chosen day: the half-hour grid (plus the current time, if it's off-grid),
-  // narrowed to the coach's windows when the picker is restricted.
+  // For clients, generate the same 30-minute starts from each active coach
+  // window as the booking screen. Coaches can choose from the general grid.
   const timeOptions = useMemo(() => {
-    const base = time && !TIME_OPTIONS.includes(time) ? [...TIME_OPTIONS, time].sort() : TIME_OPTIONS;
-    if (!restricted || !availability) return base;
+    if (!restricted || !availability) return TIME_OPTIONS;
     if (!date) return [];
     const windows = windowsForDay(availability, date);
-    return base.filter((option) => fitsWindows(windows, option, durationMinutes));
-  }, [restricted, availability, date, durationMinutes, time]);
+    return startsWithinWindows(windows, durationMinutes);
+  }, [restricted, availability, date, durationMinutes]);
 
   // Drop a chosen time that no longer fits (another day or a longer session was picked).
   useEffect(() => {
@@ -117,7 +125,8 @@ export function SessionDateTimePicker({ date, time, onChangeDate, onChangeTime, 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4 grow-0" contentContainerClassName="pr-4">
         {dayOptions.map((day) => {
           const selected = date ? isSameDay(day, date) : false;
-          const unavailable = restricted && availability ? windowsForDay(availability, day).length === 0 : false;
+          const dayWindows = restricted && availability ? windowsForDay(availability, day) : [];
+          const unavailable = restricted && startsWithinWindows(dayWindows, durationMinutes).length === 0;
           return (
             <Pressable
               key={day.toISOString()}

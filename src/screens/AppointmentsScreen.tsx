@@ -230,7 +230,7 @@ export function AppointmentsScreen() {
     setIsRescheduling(true);
     setRescheduleError(undefined);
     try {
-      await rescheduleAppointment(rescheduleTarget.id, { scheduledAt: next.toISOString() });
+      await rescheduleAppointment(rescheduleTarget.id, { scheduledAt: next.toISOString(), durationMinutes: 60 });
       closeReschedule();
       loadAppointments();
     } catch (error) {
@@ -545,7 +545,7 @@ export function AppointmentsScreen() {
               onChangeDate={setRescheduleDate}
               onChangeTime={setRescheduleTime}
               availability={isCoach ? undefined : rescheduleAvailability}
-              durationMinutes={rescheduleTarget?.durationMinutes}
+              durationMinutes={60}
             />
           </ScrollView>
 

@@ -21,9 +21,8 @@ function titleCase(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase();
 }
 
-function getExerciseVideoUrl(exercise: CustomWorkoutExercise): string {
-  const query = `${exercise.name} exercise tutorial`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+function getExerciseVideoUrl(exercise: CustomWorkoutExercise): string | undefined {
+  return exercise.videoUrl || undefined;
 }
 
 function formatElapsed(seconds: number) {
@@ -162,9 +161,9 @@ export function CustomWorkoutDetailsScreen() {
         {/* ── HERO ──────────────────────────────────────────── */}
         <View
           className="mx-5 mb-6 h-64 items-center justify-center overflow-hidden rounded-[34px] border border-slate-100 p-6 shadow-card shadow-slate-900/10"
-          style={{ backgroundColor: heroImage.lightBg }}
+          style={{ backgroundColor: workout.accentColor || heroImage.lightBg }}
         >
-          <Image source={heroImage.image} style={{ width: "85%", height: "85%" }} resizeMode="contain" />
+          <Image source={workout.imageUrl ? { uri: workout.imageUrl } : heroImage.image} style={{ width: "85%", height: "85%" }} resizeMode={workout.imageUrl ? "cover" : "contain"} />
           {difficultyLabel ? (
             <View className="absolute left-6 top-6 rounded-full bg-white/95 px-4 py-2 shadow-sm border border-slate-200/60">
               <Text className="text-sm font-bold uppercase tracking-[1.2px] text-primary">{difficultyLabel}</Text>
@@ -175,6 +174,12 @@ export function CustomWorkoutDetailsScreen() {
         <View className="px-5">
           <Text className="text-3xl font-bold tracking-tight text-text">{workout.title}</Text>
           {workout.description ? <Text className="mt-3 text-sm leading-6 text-muted">{workout.description}</Text> : null}
+          {workout.videoUrl ? (
+            <Pressable onPress={() => Linking.openURL(workout.videoUrl!)} className="mt-4 flex-row items-center justify-center rounded-[18px] px-4 py-3" style={{ backgroundColor: workout.accentColor || "#2563EB" }}>
+              <MaterialCommunityIcons name="play-circle-outline" size={20} color="#ffffff" />
+              <Text className="ml-2 text-sm font-bold text-white">Watch workout video</Text>
+            </Pressable>
+          ) : null}
 
           {/* ── STAT CHIPS ────────────────────────────────────── */}
           <View className="my-6 flex-row flex-wrap gap-3">
@@ -264,7 +269,9 @@ export function CustomWorkoutDetailsScreen() {
             <Pressable onPress={(e) => e.stopPropagation()} className="rounded-t-[32px] bg-white px-6 pb-8 pt-4">
               <View className="mb-5 h-1.5 w-12 self-center rounded-full bg-slate-200" />
 
-              {(() => {
+              {previewExercise.imageUrl ? (
+                <Image source={{ uri: previewExercise.imageUrl }} className="mb-5 h-40 w-full rounded-[24px]" resizeMode="cover" />
+              ) : (() => {
                 const iconConfig = getExerciseIcon(previewExercise, workout.categoryKey);
 
                 return (
@@ -301,13 +308,13 @@ export function CustomWorkoutDetailsScreen() {
                 ) : null}
               </View>
 
-              <Pressable
-                onPress={() => Linking.openURL(getExerciseVideoUrl(previewExercise))}
+              {getExerciseVideoUrl(previewExercise) ? <Pressable
+                onPress={() => { const url = getExerciseVideoUrl(previewExercise); if (url) void Linking.openURL(url); }}
                 className="mt-2 flex-row items-center justify-center rounded-[20px] bg-red-600 px-5 py-4 active:opacity-90"
               >
                 <MaterialCommunityIcons name="youtube" size={20} color="#ffffff" />
                 <Text className="ml-2 text-sm font-bold uppercase tracking-wider text-white">Watch Tutorial</Text>
-              </Pressable>
+              </Pressable> : null}
 
               <Pressable onPress={() => setPreviewExercise(undefined)} className="mt-3 items-center py-3">
                 <Text className="text-sm font-semibold text-muted">Close</Text>

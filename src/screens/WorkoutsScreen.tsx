@@ -176,7 +176,10 @@ export function WorkoutsScreen() {
                   difficulty={item.difficulty ?? "CUSTOM"}
                   accent="#2563EB"
                   category="CUSTOM"
-                  tag={item.assignedBy ? `Personalised workout from ${item.assignedBy.fullName}` : undefined}
+                  tag={[
+                    item.assignedBy ? `From ${item.assignedBy.fullName}` : undefined,
+                    item.scheduleType === "DAILY" ? "Every day" : item.scheduleType === "WEEKLY" ? `Weekly · ${(item.scheduleDays ?? []).map((day) => day.slice(0, 3)).join(", ")}` : item.scheduledAt ? `Scheduled · ${new Date(item.scheduledAt).toLocaleDateString()}` : undefined
+                  ].filter(Boolean).join(" · ") || undefined}
                   onPress={() => navigation.navigate("CustomWorkoutDetails", { customWorkoutId: item.id })}
                 />
               ))}

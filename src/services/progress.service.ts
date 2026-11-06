@@ -32,6 +32,7 @@ export type PhotoAngle = "FRONT" | "BACK" | "LEFT" | "RIGHT";
 export type ProgressPhotoSession = {
   sessionId: string;
   createdAt: string;
+  frozen?: boolean;
   photos: Array<{ id: string; angle: PhotoAngle; url: string; createdAt: string }>;
 };
 
@@ -51,13 +52,21 @@ export async function logMeasurements(payload: {
   return response.data;
 }
 
-export async function uploadProgressPhoto(image: PickedImage, angle: PhotoAngle, sessionId: string): Promise<Media> {
+export async function uploadProgressPhoto(image: PickedImage, angle: PhotoAngle, sessionId?: string): Promise<Media> {
   const response = await authedUpload<ApiEnvelope<Media>>({
     path: "/progress/photo",
     file: { uri: image.uri, name: image.name, mimeType: image.mimeType },
-    fields: { angle, sessionId }
+    fields: { angle, ...(sessionId ? { sessionId } : {}) }
   });
   return response.data;
+}
+
+export async function freezeProgressPhotoSet(sessionId: string): Promise<void> {
+  await authedRequest<ApiEnvelope<unknown>>({
+    path: `/progress/photo-sessions/${encodeURIComponent(sessionId)}/freeze`,
+    method: "POST",
+    body: {}
+  });
 }
 
 export async function getProgressPhotoSessions(): Promise<ProgressPhotoSession[]> {
@@ -69,6 +78,7 @@ export async function getProgressPhotoSessions(): Promise<ProgressPhotoSession[]
   // that renders these photos gets a usable URL.
   return response.data.map((session) => ({
     ...session,
+    frozen: session.frozen ?? false,
     photos: session.photos.map((photo) => ({ ...photo, url: resolveMediaUrl(photo.url) ?? photo.url }))
   }));
 }

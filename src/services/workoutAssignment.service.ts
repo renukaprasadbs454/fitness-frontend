@@ -39,12 +39,45 @@ export type AssignCustomWorkoutPayload = {
   durationMinutes?: number;
   difficulty?: WorkoutDifficulty;
   categoryKey?: WorkoutCategoryKey;
+  scheduledAt?: string | null;
+  scheduleType?: "ONCE" | "DAILY" | "WEEKLY";
+  scheduleDays?: string[];
   exercises?: Array<{ name: string; muscleGroup?: string; equipment?: string; sets?: number; reps?: number }>;
 };
 
 export async function assignCustomWorkoutToUser(userId: string, payload: AssignCustomWorkoutPayload) {
   const response = await authedRequest<ApiEnvelope<unknown>>({
     path: `/workout-assignments/${userId}/custom`,
+    method: "POST",
+    body: payload
+  });
+  return response.data;
+}
+
+export type CoachCustomAssignment = AssignCustomWorkoutPayload & {
+  id: string;
+  createdAt: string;
+  user: { id: string; fullName: string; email: string };
+  exercises: NonNullable<AssignCustomWorkoutPayload["exercises"]>;
+};
+
+export async function getMyCoachAssignments(): Promise<{ customAssignments: CoachCustomAssignment[] }> {
+  const response = await authedRequest<ApiEnvelope<{ customAssignments: { items: CoachCustomAssignment[] } }>>({ path: "/workout-assignments/mine?limit=100" });
+  return { customAssignments: response.data.customAssignments.items };
+}
+
+export async function updateCoachCustomAssignment(id: string, payload: Partial<AssignCustomWorkoutPayload>) {
+  const response = await authedRequest<ApiEnvelope<CoachCustomAssignment>>({
+    path: `/workout-assignments/custom/${id}`,
+    method: "PATCH",
+    body: payload
+  });
+  return response.data;
+}
+
+export async function copyCoachCustomAssignment(id: string, payload: { userId: string; scheduledAt?: string | null; scheduleType?: "ONCE" | "DAILY" | "WEEKLY"; scheduleDays?: string[] }) {
+  const response = await authedRequest<ApiEnvelope<CoachCustomAssignment>>({
+    path: `/workout-assignments/custom/${id}/copy`,
     method: "POST",
     body: payload
   });
