@@ -62,7 +62,7 @@ export function CustomWorkoutDetailsScreen() {
           if (cancelled || !saved) return;
           setStartedAt(saved.startedAt);
           setElapsedSeconds(Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000)));
-          setCompletedExercises(saved.completedExercises);
+          setCompletedExercises(saved.completedExercises ?? {});
           setSessionActive(true);
         })
         .finally(() => {
@@ -78,7 +78,7 @@ export function CustomWorkoutDetailsScreen() {
   useEffect(() => {
     if (sessionActive && startedAt) {
       intervalRef.current = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
-      void saveWorkoutSession(params.customWorkoutId, { startedAt, completedExercises });
+      void saveWorkoutSession(params.customWorkoutId, { startedAt, completedReps: {}, completedExercises });
     }
     return () => clearInterval(intervalRef.current);
   }, [sessionActive, startedAt, completedExercises, params.customWorkoutId]);
@@ -131,13 +131,13 @@ export function CustomWorkoutDetailsScreen() {
     setElapsedSeconds(0);
     setCompletedExercises({});
     setSessionActive(true);
-    void saveWorkoutSession(params.customWorkoutId, { startedAt: start, completedExercises: {} });
+    void saveWorkoutSession(params.customWorkoutId, { startedAt: start, completedReps: {}, completedExercises: {} });
   };
 
   const toggleExercise = (exerciseId: string) => {
     setCompletedExercises((current) => {
       const next = { ...current, [exerciseId]: !current[exerciseId] };
-      if (startedAt) void saveWorkoutSession(params.customWorkoutId, { startedAt, completedExercises: next });
+      if (startedAt) void saveWorkoutSession(params.customWorkoutId, { startedAt, completedReps: {}, completedExercises: next });
       return next;
     });
   };
@@ -176,7 +176,7 @@ export function CustomWorkoutDetailsScreen() {
           {workout.description ? <Text className="mt-3 text-sm leading-6 text-muted">{workout.description}</Text> : null}
           {workout.videoUrl ? (
             <Pressable onPress={() => Linking.openURL(workout.videoUrl!)} className="mt-4 flex-row items-center justify-center rounded-[18px] px-4 py-3" style={{ backgroundColor: workout.accentColor || "#2563EB" }}>
-              <MaterialCommunityIcons name="play-circle-outline" size={20} color="#ffffff" />
+              <MaterialCommunityIcons name="play-circle" size={20} color="#ffffff" />
               <Text className="ml-2 text-sm font-bold text-white">Watch workout video</Text>
             </Pressable>
           ) : null}

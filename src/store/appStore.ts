@@ -51,7 +51,7 @@ type AppState = {
   completeOnboarding: () => void;
   bootstrapAuth: () => Promise<AppRoute>;
   login: (email: string, password: string) => Promise<AuthSession | null>;
-  registerAccount: (payload: { fullName: string; email: string; phone: string; password: string; role: "USER" }) => Promise<{ session: AuthSession | null; requiresVerification: boolean; email: string }>;
+  registerAccount: (payload: { fullName: string; email: string; phone: string; password: string; role: "USER"; privacyNoticeAccepted: true; privacyNoticeVersion: string; termsAccepted: true; termsVersion: string }) => Promise<{ session: AuthSession | null; requiresVerification: boolean; email: string }>;
   verifyEmail: (email: string, code: string) => Promise<AuthSession | null>;
   resendOtp: (email: string, purpose: "REGISTRATION" | "PASSWORD_RESET") => Promise<void>;
   requestPasswordReset: (email: string) => Promise<PasswordResetRequestResult>;
@@ -243,11 +243,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       throw error instanceof Error ? error : new Error(getAuthErrorMessage(error));
     }
   },
-  registerAccount: async ({ fullName, email, phone, password, role }) => {
+  registerAccount: async ({ fullName, email, phone, password, role, privacyNoticeAccepted, privacyNoticeVersion, termsAccepted, termsVersion }) => {
     set({ authStatus: "loading" });
 
     try {
-      const result = await registerWithPassword({ fullName, email, phone, password, role });
+      const result = await registerWithPassword({ fullName, email, phone, password, role, privacyNoticeAccepted, privacyNoticeVersion, termsAccepted, termsVersion });
 
       if (result.session) {
         set((state) => ({

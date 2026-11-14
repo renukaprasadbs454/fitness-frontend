@@ -1,75 +1,144 @@
-import { ScrollView, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Platform, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
 import { SectionHeader } from "@/components/SectionHeader";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { confirmAction, notify } from "@/utils/alerts";
+import { addPrivacyNominee, getMyPrivacyExport, getPrivacyDashboard, removePrivacyNominee, setPrivacyConsent, submitPrivacyGrievance, submitPrivacyRequest, type PrivacyDashboard } from "@/services/privacy.service";
+import { disablePushNotificationsFromSettings, enablePushNotificationsFromSettings } from "@/services/pushRegistration";
 
-type Section = {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  title: string;
-  body: string;
-};
-
-const SECTIONS: Section[] = [
-  {
-    icon: "database-outline",
-    title: "Data We Collect",
-    body: "Your profile details (name, email, goals), workout and step activity, BMI and progress photos, appointment bookings, and any messages you send to coaches within the app."
-  },
-  {
-    icon: "cog-outline",
-    title: "How We Use Your Data",
-    body: "To personalize workout recommendations, track your progress over time, remind you about scheduled workouts and appointments, and let coaches you book with see the context they need to help you."
-  },
-  {
-    icon: "account-group-outline",
-    title: "Sharing With Coaches & Other Users",
-    body: "A coach you book an appointment with can see your name, email, and appointment details. Anyone you explicitly assign a workout to (or who assigns one to you) can see that workout and your name/email — nothing else is shared without your action."
-  },
-  {
-    icon: "shield-lock-outline",
-    title: "Data Security",
-    body: "Passwords are hashed, sessions use short-lived access tokens with refresh rotation, and media you upload is served through signed, time-limited URLs rather than public links."
-  },
-  {
-    icon: "delete-outline",
-    title: "Data Retention & Deletion",
-    body: "Your activity, workout, and appointment history is retained while your account is active so your progress stays intact. Contact support to request a full export or deletion of your data."
-  },
-  {
-    icon: "gavel",
-    title: "Your Rights",
-    body: "You can edit or remove your profile details at any time from Edit Profile, and you can modify or delete any workout you've assigned or been assigned. Reach out via Help Center for anything else."
-  }
-];
+const initialState: PrivacyDashboard = { notice: null, purposes: [], currentConsents: {}, consentHistory: [], requests: [], grievances: [], nominees: [] };
+const inputClass = "mb-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900";
+const buttonClass = "rounded-2xl bg-blue-600 px-4 py-3";
 
 export function PrivacyScreen() {
+  const [data, setData] = useState(initialState);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [requestSubject, setRequestSubject] = useState("");
+  const [requestDetails, setRequestDetails] = useState("");
+  const [grievanceSubject, setGrievanceSubject] = useState("");
+  const [grievanceMessage, setGrievanceMessage] = useState("");
+  const [nomineeName, setNomineeName] = useState("");
+  const [nomineeEmail, setNomineeEmail] = useState("");
+  const [nomineeRelationship, setNomineeRelationship] = useState("");
+
+  const refresh = useCallback(async () => {
+    setLoading(true); setError("");
+    try { setData(await getPrivacyDashboard()); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not load privacy settings."); }
+    finally { setLoading(false); }
+  }, []);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  const run = async (key: string, action: () => Promise<void>, success?: string) => {
+    setBusy(key); setError("");
+    try { await action(); await refresh(); if (success) notify("Done", success); }
+    catch (e) { setError(e instanceof Error ? e.message : "The change could not be saved. Please try again."); }
+    finally { setBusy(""); }
+  };
+  const exportData = async (format: "JSON" | "CSV") => {
+    setBusy("export"); setError("");
+    try {
+      const content = await getMyPrivacyExport(format.toLowerCase() as "json" | "csv");
+      const serialized = format === "JSON" ? JSON.stringify(content, null, 2) : String(content);
+      const filename = `fitnerve-my-data.${format.toLowerCase()}`;
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        const blob = new Blob([serialized], { type: format === "JSON" ? "application/json;charset=utf-8" : "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob); const link = document.createElement("a");
+        link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      } else {
+        await Share.share({ title: filename, message: serialized });
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Your data export could not be created."); }
+    finally { setBusy(""); }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
-      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2">
-        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Privacy</Text>
-        <Text className="mb-6 text-sm leading-6 text-muted">How your data is collected, used, and protected in FitNerve.</Text>
+      <ScrollView refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-16 pt-2">
+        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Privacy &amp; Security</Text>
+        <Text className="mb-5 text-sm leading-6 text-muted">Review how FitNerve uses your information and manage your privacy requests.</Text>
+        {error ? <Text accessibilityRole="alert" className="mb-4 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{error}</Text> : null}
 
-        {SECTIONS.map((section) => (
-          <View key={section.title} className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
-            <View className="mb-2 flex-row items-center">
-              <View className="mr-3 h-9 w-9 items-center justify-center rounded-[14px] bg-primary/10">
-                <MaterialCommunityIcons name={section.icon} size={18} color="#2563EB" />
-              </View>
-              <Text className="flex-1 text-base font-bold text-text">{section.title}</Text>
-            </View>
-            <Text className="text-sm leading-6 text-slate-600">{section.body}</Text>
-          </View>
-        ))}
-
-        <SectionHeader title="Questions?" />
+        <SectionHeader title="Privacy Policy" />
         <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
-          <Text className="text-sm leading-6 text-slate-600">
-            Visit the Help Center to reach our support team about privacy or data requests.
-          </Text>
+          <Text className="mb-2 text-base font-bold text-text">{data.notice?.title || "Privacy Policy"}</Text>
+          {data.notice?.version ? <Text className="mb-2 text-xs text-muted">Version {data.notice.version}</Text> : null}
+          <Text className="text-sm leading-6 text-slate-600">{data.notice?.body || "The current Privacy Policy is not available."}</Text>
         </View>
+
+        <SectionHeader title="Terms and Conditions" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <Text className="mb-2 text-base font-bold text-text">{data.notice?.termsTitle || "Terms and Conditions"}</Text>
+          {data.notice?.termsVersion ? <Text className="mb-2 text-xs text-muted">Version {data.notice.termsVersion}</Text> : null}
+          <Text className="text-sm leading-6 text-slate-600">{data.notice?.termsBody || "The current Terms and Conditions are not available."}</Text>
+        </View>
+
+        <SectionHeader title="Manage my consent" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <Text className="mb-3 text-xs leading-5 text-slate-500">Essential processing is needed to provide the service. Optional choices can be changed any time. Notification permission also needs to be allowed by your phone.</Text>
+          {data.purposes.map((purpose) => {
+            const granted = Boolean(data.currentConsents[purpose.key]);
+            return <View key={purpose.key} className="mb-3 flex-row items-center justify-between rounded-2xl border border-slate-100 p-3">
+              <View className="mr-3 flex-1"><Text className="font-semibold text-slate-900">{purpose.name}{purpose.essential ? " · Essential" : ""}</Text><Text className="mt-1 text-xs leading-5 text-slate-500">{purpose.description}</Text></View>
+              {purpose.essential ? <Text className="text-xs font-semibold text-slate-500">Required</Text> : <Pressable disabled={busy === purpose.key} accessibilityRole="switch" accessibilityState={{ checked: granted, disabled: busy === purpose.key }} onPress={() => void run(purpose.key, () => purpose.key === "notifications" ? (granted ? disablePushNotificationsFromSettings() : enablePushNotificationsFromSettings()) : setPrivacyConsent(purpose.key, !granted))} className={`rounded-xl px-3 py-2 ${granted ? "bg-emerald-100" : "bg-slate-100"}`}><Text className={`text-xs font-bold ${granted ? "text-emerald-700" : "text-slate-600"}`}>{granted ? "Allowed" : "Not allowed"}</Text></Pressable>}
+            </View>;
+          })}
+          <Text className="mt-1 text-xs text-slate-500">Consent choices are kept with the notice version and timestamp.</Text>
+        </View>
+
+        <SectionHeader title="My personal data" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <Text className="mb-3 text-sm leading-6 text-slate-600">Download the information associated with your account. The file is prepared for this request and is not stored as a public link.</Text>
+          <View className="flex-row"><Pressable disabled={Boolean(busy)} onPress={() => void exportData("JSON")} className={`${buttonClass} mr-2 flex-1`}><Text className="text-center font-bold text-white">{busy === "export" ? "Preparing…" : "Download JSON"}</Text></Pressable><Pressable disabled={Boolean(busy)} onPress={() => void exportData("CSV")} className="flex-1 rounded-2xl bg-cyan-600 px-4 py-3"><Text className="text-center font-bold text-white">Download CSV</Text></Pressable></View>
+        </View>
+
+        <SectionHeader title="Correct my information" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <Text className="mb-3 text-sm leading-6 text-slate-600">Edit profile fields directly in Edit Profile. Use this request for information you cannot correct yourself, and tell us what should be changed.</Text>
+          <TextInput accessibilityLabel="Correction request subject" className={inputClass} placeholder="What needs correcting?" value={requestSubject} onChangeText={setRequestSubject} />
+          <TextInput accessibilityLabel="Correction request details" className={`${inputClass} min-h-24`} multiline textAlignVertical="top" placeholder="Describe the correction" value={requestDetails} onChangeText={setRequestDetails} />
+          <Pressable disabled={busy === "request"} onPress={() => { if (!requestSubject.trim() || !requestDetails.trim()) { setError("Add a subject and explain the correction first."); return; } void run("request", async () => { await submitPrivacyRequest({ type: "CORRECTION", subject: requestSubject, details: requestDetails }); setRequestSubject(""); setRequestDetails(""); }, "Your correction request was submitted."); }} className={buttonClass}><Text className="text-center font-bold text-white">Send correction request</Text></Pressable>
+        </View>
+
+        <SectionHeader title="Delete my account" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <Text className="mb-3 text-sm leading-6 text-slate-600">Deletion is reviewed before execution so account ownership, legal retention needs, backups, and connected services can be handled safely. Submitting here does not immediately erase your account.</Text>
+          <Pressable onPress={() => confirmAction("Request account deletion?", "This submits a review request. Your account and data will not be erased until the request is verified and the deletion process is approved.", () => void run("deletion", () => submitPrivacyRequest({ type: "DELETION", subject: "Account deletion request", details: "I request review and deletion of my FitNerve account and personal data, subject to applicable legal retention requirements." }), "Submit request"))} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3"><Text className="text-center font-bold text-red-700">Request account deletion</Text></Pressable>
+        </View>
+
+        <SectionHeader title="Privacy grievance" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <TextInput accessibilityLabel="Grievance subject" className={inputClass} placeholder="Subject" value={grievanceSubject} onChangeText={setGrievanceSubject} />
+          <TextInput accessibilityLabel="Grievance message" className={`${inputClass} min-h-24`} multiline textAlignVertical="top" placeholder="How can we help with your privacy concern?" value={grievanceMessage} onChangeText={setGrievanceMessage} />
+          <Pressable onPress={() => { if (!grievanceSubject.trim() || !grievanceMessage.trim()) { setError("Add a subject and message for your grievance."); return; } void run("grievance", async () => { await submitPrivacyGrievance({ subject: grievanceSubject, message: grievanceMessage }); setGrievanceSubject(""); setGrievanceMessage(""); }, "Your grievance was submitted."); }} className={buttonClass}><Text className="text-center font-bold text-white">Submit grievance</Text></Pressable>
+          <Text className="mt-3 text-xs text-slate-500">You can also contact fitnervesupport@gmail.com.</Text>
+        </View>
+
+        <SectionHeader title="Nominees" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          <Text className="mb-3 text-sm leading-6 text-slate-600">Add a person you want considered to act on your behalf where the law allows. A nominee is not authorized until identity and authority are verified.</Text>
+          {data.nominees.map((nominee) => <View key={nominee.id} className="mb-2 flex-row items-center justify-between rounded-2xl border border-slate-100 p-3"><View className="flex-1"><Text className="font-semibold text-slate-900">{nominee.fullName}</Text><Text className="text-xs text-slate-500">{nominee.email} · {nominee.relationship} · {nominee.verifiedAt ? "Verified" : "Not verified"}</Text></View><Pressable accessibilityLabel={`Remove nominee ${nominee.fullName}`} onPress={() => void run(`nominee-${nominee.id}`, () => removePrivacyNominee(nominee.id))}><Text className="font-semibold text-red-600">Remove</Text></Pressable></View>)}
+          <TextInput accessibilityLabel="Nominee name" className={inputClass} placeholder="Full name" value={nomineeName} onChangeText={setNomineeName} />
+          <TextInput accessibilityLabel="Nominee email" className={inputClass} placeholder="Email address" keyboardType="email-address" autoCapitalize="none" value={nomineeEmail} onChangeText={setNomineeEmail} />
+          <TextInput accessibilityLabel="Nominee relationship" className={inputClass} placeholder="Relationship" value={nomineeRelationship} onChangeText={setNomineeRelationship} />
+          <Pressable onPress={() => { if (!nomineeName.trim() || !nomineeEmail.trim() || !nomineeRelationship.trim()) { setError("Enter the nominee’s name, email, and relationship."); return; } void run("nominee-add", async () => { await addPrivacyNominee({ fullName: nomineeName, email: nomineeEmail, relationship: nomineeRelationship }); setNomineeName(""); setNomineeEmail(""); setNomineeRelationship(""); }, "Nominee added; verification is still required."); }} className="rounded-2xl bg-violet-600 px-4 py-3"><Text className="text-center font-bold text-white">Add nominee</Text></Pressable>
+        </View>
+
+        <SectionHeader title="Privacy request history" />
+        <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
+          {[...data.requests.map((x) => ({ ...x, kind: x.type })), ...data.grievances.map((x) => ({ ...x, kind: `Grievance ${x.reference}` }))].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((item) => <View key={item.id} className="mb-3 border-b border-slate-100 pb-3"><View className="flex-row justify-between"><Text className="font-semibold text-slate-900">{item.kind} · {item.status.replaceAll("_", " ")}</Text><Text className="text-xs text-slate-500">{new Date(item.createdAt).toLocaleDateString()}</Text></View><Text className="mt-1 text-sm text-slate-600">{item.subject}</Text>{item.response ? <Text className="mt-2 text-sm text-emerald-700">Response: {item.response}</Text> : null}</View>)}
+          {[...data.requests, ...data.grievances].length === 0 ? <Text className="text-sm text-slate-500">No privacy requests submitted yet.</Text> : null}
+          <Text className="mb-2 mt-2 font-semibold text-slate-800">Consent history</Text>
+          {data.consentHistory.slice(0, 20).map((item) => <Text key={item.id} className="mb-1 text-xs text-slate-500">{item.granted ? "Allowed" : "Withdrawn"} · {item.purpose.name} · notice {item.notice.version} · {new Date(item.createdAt).toLocaleString()}</Text>)}
+        </View>
+        <View className="mb-4 rounded-[26px] bg-white p-5"><Text className="text-sm leading-6 text-slate-600">For privacy help, contact fitnervesupport@gmail.com. Privacy requests are reviewed by the FitNerve team.</Text></View>
       </ScrollView>
     </SafeAreaView>
   );

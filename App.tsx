@@ -8,6 +8,7 @@ import { NavigationContainer, useNavigationContainerRef, type NavigationState } 
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { SessionWatcher } from "./src/navigation/SessionWatcher";
+import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
 import type { MainTabParamList, RootStackParamList } from "./src/types/navigation";
 
 export default function App() {
@@ -46,11 +47,13 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer ref={navigationRef}>
-        <StatusBar style="light" />
-        <AppNavigator />
-        <SessionWatcher navigationRef={navigationRef} />
-      </NavigationContainer>
+      <AppErrorBoundary>
+        <NavigationContainer ref={navigationRef}>
+          <StatusBar style="light" />
+          <AppNavigator />
+          <SessionWatcher navigationRef={navigationRef} />
+        </NavigationContainer>
+      </AppErrorBoundary>
     </SafeAreaProvider>
   );
 }

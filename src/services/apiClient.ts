@@ -104,6 +104,15 @@ export function getApiOrigin() {
   return getBaseUrl().replace(/\/api\/v\d+$/i, "");
 }
 
+async function fetchWithFriendlyNetworkError(url: string, init: RequestInit) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("We couldn't connect to FitNerve. Check your internet connection and try again.", 0, { code: "NETWORK_ERROR" });
+  }
+}
+
 export type RequestJsonOptions = {
   path: string;
   method?: string;
@@ -114,7 +123,7 @@ export type RequestJsonOptions = {
 };
 
 export async function requestJson<T>({ path, method = "GET", body, headers = {}, accessToken, signal }: RequestJsonOptions): Promise<T> {
-  const response = await fetch(buildUrl(path), {
+  const response = await fetchWithFriendlyNetworkError(buildUrl(path), {
     method,
     signal,
     headers: {
@@ -128,7 +137,11 @@ export async function requestJson<T>({ path, method = "GET", body, headers = {},
 
   const contentType = response.headers.get("content-type") ?? "";
   const rawText = await response.text();
-  const payload = rawText && contentType.includes("application/json") ? (JSON.parse(rawText) as unknown) : rawText;
+  let payload: unknown = rawText;
+  if (rawText && contentType.includes("application/json")) {
+    try { payload = JSON.parse(rawText) as unknown; }
+    catch { throw new ApiError("FitNerve received an unreadable response. Please try again.", response.status, { code: "INVALID_SERVER_RESPONSE" }); }
+  }
 
   if (!response.ok) {
     throw new ApiError(extractMessage(payload, `Request failed with status ${response.status}.`), response.status, {
@@ -181,7 +194,7 @@ export async function uploadMultipart<T>({
     }
   }
 
-  const response = await fetch(buildUrl(path), {
+  const response = await fetchWithFriendlyNetworkError(buildUrl(path), {
     method,
     headers: {
       Accept: "application/json",
@@ -192,7 +205,11 @@ export async function uploadMultipart<T>({
 
   const contentType = response.headers.get("content-type") ?? "";
   const rawText = await response.text();
-  const payload = rawText && contentType.includes("application/json") ? (JSON.parse(rawText) as unknown) : rawText;
+  let payload: unknown = rawText;
+  if (rawText && contentType.includes("application/json")) {
+    try { payload = JSON.parse(rawText) as unknown; }
+    catch { throw new ApiError("FitNerve received an unreadable response. Please try again.", response.status, { code: "INVALID_SERVER_RESPONSE" }); }
+  }
 
   if (!response.ok) {
     throw new ApiError(extractMessage(payload, `Upload failed with status ${response.status}.`), response.status, {

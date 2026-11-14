@@ -46,6 +46,7 @@ import { ContentScreen } from "@/screens/ContentScreen";
 import { ContentDetailScreen } from "@/screens/ContentDetailScreen";
 import { getRooms } from "@/services/chat.service";
 import { connectChatSocket, disconnectChatSocket, onMessageNew, onMessageStatus, onSocketConnect } from "@/services/chatSocket";
+import { preparePushNotifications } from "@/services/pushRegistration";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
@@ -83,6 +84,10 @@ export function AppNavigator() {
   // bottom safe-area inset, or its lowest row sits under the gesture area;
   // devices without one (Android nav bar, iPhone SE) get a normal-size bar.
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (isAuthenticated && accessToken) void preparePushNotifications();
+  }, [isAuthenticated, accessToken]);
 
   const refreshChatUnreadCount = useCallback(async () => {
     if (!isAuthenticated) {
