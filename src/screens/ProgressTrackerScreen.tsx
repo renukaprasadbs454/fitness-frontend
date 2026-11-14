@@ -38,6 +38,7 @@ export function ProgressTrackerScreen() {
   const [sessions, setSessions] = useState<ProgressPhotoSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>();
   const [isSetFrozen, setIsSetFrozen] = useState(false);
+  const [isCreatingNewSet, setIsCreatingNewSet] = useState(false);
   const [uploadingAngle, setUploadingAngle] = useState<UiAngle>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -88,19 +89,30 @@ export function ProgressTrackerScreen() {
 
   const activeSession = sessions.find((s) => s.sessionId === activeSessionId);
   const latestSession = sessions[0];
+  const displayedSession = activeSession ?? (isCreatingNewSet ? undefined : latestSession);
   const sessionUnlockAt = latestSession ? new Date(latestSession.createdAt).getTime() + 24 * 60 * 60 * 1000 : 0;
   const remainingMs = Math.max(0, sessionUnlockAt - Date.now());
   const isWithinSetWindow = remainingMs > 0;
   const isFrozenWindow = isSetFrozen || Boolean(isWithinSetWindow && latestSession?.frozen);
   const activePhotosByAngle: Partial<Record<UiAngle, string>> = {};
   // Each angle has one current photo per set; backend replacement deletes the old row.
-  [...(activeSession?.photos ?? [])]
+  [...(displayedSession?.photos ?? [])]
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
     .forEach((p) => {
       activePhotosByAngle[API_TO_UI_ANGLE[p.angle]] = p.url;
     });
 
   const handlePickPhoto = async (angle: UiAngle) => {
+    if (!activeSessionId && !isCreatingNewSet) {
+      if (!isFrozenWindow) {
+        notify("Start a new photo set", "Tap + Add New before uploading photos for your next progress update.");
+        return;
+      }
+      const hours = Math.floor(remainingMs / (60 * 60 * 1000));
+      const minutes = Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000));
+      notify("Please wait before starting a new set", `You can start the next set in ${hours}h ${minutes}m. One set is allowed every 24 hours so your progress comparisons stay meaningful.`);
+      return;
+    }
     if (isFrozenWindow && !activeSessionId) {
       const hours = Math.floor(remainingMs / (60 * 60 * 1000));
       const minutes = Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000));
@@ -134,6 +146,20 @@ export function ProgressTrackerScreen() {
     }
   };
 
+  const handleStartNewSet = () => {
+    if (activeSessionId) {
+      setIsCreatingNewSet(true);
+      return;
+    }
+    if (isFrozenWindow) {
+      const hours = Math.floor(remainingMs / (60 * 60 * 1000));
+      const minutes = Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000));
+      notify("Please wait before starting a new set", `You can start the next set in ${hours}h ${minutes}m. One set is allowed every 24 hours so your progress comparisons stay meaningful.`);
+      return;
+    }
+    setIsCreatingNewSet(true);
+  };
+
   const handleSaveActiveSet = async () => {
     if (!activeSessionId || !activeSession || Object.keys(activePhotosByAngle).length === 0) {
       notify("No photos to save", "Add at least one transformation photo before saving this set.");
@@ -145,6 +171,7 @@ export function ProgressTrackerScreen() {
       setSessions(refreshed);
       setActiveSessionId(undefined);
       setIsSetFrozen(true);
+      setIsCreatingNewSet(false);
     } catch (err) {
       notify("Couldn't save this set", getAuthErrorMessage(err, "Check your connection and try again."));
       return;
@@ -164,6 +191,7 @@ export function ProgressTrackerScreen() {
           await loadSessions();
           setActiveSessionId(undefined);
           setIsSetFrozen(true);
+          setIsCreatingNewSet(false);
         } catch (err) {
           notify("Unable to delete", getAuthErrorMessage(err, "Something went wrong. Try again."));
         }
@@ -230,13 +258,24 @@ export function ProgressTrackerScreen() {
           </>
         ) : null}
 
-        <SectionHeader
-          title="Transformation Photos"
-          subtitle="Consistent progress capture from every angle"
-          actionLabel="View History"
-          actionBelow
-          onPressAction={sessions.length > 0 ? () => navigation.navigate("TransformationHistory") : undefined}
-        />
+        <View className="mb-4 mt-2">
+          <Text className="text-[22px] font-bold tracking-tight text-slate-950">Transformation Photos</Text>
+          <Text className="mt-1 text-sm leading-5 text-muted">Consistent progress capture from every angle</Text>
+          <View className="mt-3 flex-row justify-end gap-2">
+            <Pressable
+              onPress={() => navigation.navigate("TransformationHistory")}
+              disabled={sessions.length === 0}
+              className={`flex-row items-center rounded-full px-4 py-2.5 ${sessions.length > 0 ? "bg-primary" : "bg-slate-300"}`}
+            >
+              <MaterialCommunityIcons name="history" size={14} color="#FFFFFF" />
+              <Text className="ml-1.5 text-xs font-semibold text-white">View History</Text>
+            </Pressable>
+            <Pressable onPress={handleStartNewSet} className="flex-row items-center rounded-full bg-emerald-600 px-4 py-2.5">
+              <MaterialCommunityIcons name="plus" size={15} color="#FFFFFF" />
+              <Text className="ml-1 text-xs font-semibold text-white">Add New</Text>
+            </Pressable>
+          </View>
+        </View>
         <View className="mb-4 flex-row flex-wrap justify-between">
           <TransformationPhotoCard
             title="Front"
@@ -267,7 +306,7 @@ export function ProgressTrackerScreen() {
             onPress={() => handlePickPhoto("back")}
           />
         </View>
-        {Object.keys(activePhotosByAngle).length > 0 && !isFrozenWindow ? (
+        {activeSessionId && Object.keys(activePhotosByAngle).length > 0 && !isFrozenWindow ? (
           <View className="mb-6 flex-row flex-wrap gap-3">
             <Pressable onPress={handleSaveActiveSet} className="self-start rounded-full border border-primary bg-white px-5 py-3">
               <Text className="text-sm font-semibold text-primary">Save</Text>

@@ -21,7 +21,6 @@ import { useAppStore } from "@/store/appStore";
 type Nav = NativeStackNavigationProp<RootStackParamList, "Booking">;
 
 const sessionTypes = ["Strength Training", "Fat Loss", "Nutrition Consultation", "Psychologist Consultation"];
-const SESSION_DURATIONS = [45, 60] as const;
 const DAY_NAMES: DayOfWeek[] = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 type Route = RouteProp<RootStackParamList, "Booking">;
@@ -109,7 +108,8 @@ export function BookingScreen() {
   const [coachId, setCoachId] = useState<string | undefined>(assignedCoachId ?? route.params?.coachId);
   const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
   const [bookedWindows, setBookedWindows] = useState<CoachBookedWindow[]>([]);
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
+  // Sessions are fixed at one hour, with a new start time every 30 minutes.
+  const durationMinutes = 60;
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date();
@@ -349,20 +349,7 @@ export function BookingScreen() {
           </ScrollView>
         </View>
 
-        <SectionHeader title="Duration" subtitle="Choose a 45- or 60-minute session." />
-        <View className="mb-4 flex-row rounded-[20px] bg-white p-3">
-          {SESSION_DURATIONS.map((minutes) => (
-            <Pressable
-              key={minutes}
-              onPress={() => { setDurationMinutes(minutes); setSelectedSlot(undefined); }}
-              className={`mr-2 rounded-xl px-4 py-3 ${durationMinutes === minutes ? "bg-primary" : "bg-slate-100"}`}
-            >
-              <Text className={`font-semibold ${durationMinutes === minutes ? "text-white" : "text-slate-700"}`}>{minutes} minutes</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <SectionHeader title="Time" />
+        <SectionHeader title="Time" subtitle="60-minute sessions · new start times every 30 minutes." />
         <View className="mb-6 rounded-[20px] bg-white p-4">
           {timeSlots.length > 0 ? (
             timeSlots.map((slot) => (

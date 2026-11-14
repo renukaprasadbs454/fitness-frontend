@@ -123,7 +123,7 @@ export function WorkoutDetailsScreen() {
         exerciseId: exercise.id,
         repsCompleted: completedReps[exercise.id] ?? 0
       })));
-      setWorkoutCaloriesBurned(result.caloriesBurned);
+      setWorkoutCaloriesBurned(result.caloriesBurned ?? 0);
       clearInterval(intervalRef.current);
       await clearWorkoutSession(workout.id);
       setStartedAt(undefined);

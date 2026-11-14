@@ -105,6 +105,31 @@ export async function authedRequest<T>(opts: Omit<RequestJsonOptions, "accessTok
   }
 }
 
+export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const useAppStore = await getStore();
+  let accessToken = useAppStore.getState().authSession?.accessToken;
+  if (!accessToken) {
+    const storedSession = await loadAuthSession();
+    if (storedSession?.accessToken) accessToken = storedSession.accessToken;
+  }
+  const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (!baseUrl) throw new Error("EXPO_PUBLIC_API_BASE_URL is not set.");
+  const url = /^https?:\/\//i.test(path) ? path : `${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+  const send = (token?: string) => fetch(url, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers).entries()), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  let response = await send(accessToken);
+  if (response.status === 401) {
+    const refreshed = await refreshAccessTokenOnce();
+    if (!refreshed) { await forceLocalLogout(); throw new ApiError("Your session expired. Please sign in again.", 401); }
+    response = await send(refreshed);
+  }
+  if (!response.ok) {
+    let message = `Request failed (${response.status}).`;
+    try { const body = await response.clone().json(); if (typeof body?.message === "string") message = body.message; } catch { /* Keep the generic response text. */ }
+    throw new ApiError(message, response.status);
+  }
+  return response;
+}
+
 export async function authedUpload<T>(opts: Omit<UploadMultipartOptions, "accessToken">): Promise<T> {
   const useAppStore = await getStore();
   const accessToken = useAppStore.getState().authSession?.accessToken;

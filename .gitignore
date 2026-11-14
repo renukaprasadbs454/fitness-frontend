@@ -28,6 +28,7 @@ pnpm-debug.log*
 *.p12
 *.pem
 credentials.json
+google-services.json
 .env*
 !.env.example
 .vscode-test/

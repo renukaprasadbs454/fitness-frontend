@@ -1,4 +1,5 @@
 import { authedRequest } from "./httpClient";
+import { Platform } from "react-native";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
 type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
@@ -62,4 +63,16 @@ export async function updateNotificationPreferences(payload: Partial<Pick<Notifi
     body: payload
   });
   return response.data;
+}
+
+export async function registerPushDevice(token: string) {
+  await authedRequest({
+    path: "/device-tokens",
+    method: "POST",
+    body: { token, platform: Platform.OS === "ios" ? "IOS" : "ANDROID" }
+  });
+}
+
+export async function unregisterPushDevice(token: string) {
+  await authedRequest({ path: "/device-tokens", method: "DELETE", body: { token } });
 }
