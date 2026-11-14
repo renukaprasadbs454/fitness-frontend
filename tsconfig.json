@@ -8,5 +8,6 @@
       "@/*": ["src/*"]
     },
     "types": ["nativewind/types"]
-  }
+  },
+  "exclude": ["node_modules", "dist", "web-build", "android", "ios"]
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, Switch, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Switch, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
@@ -43,7 +43,9 @@ export function NotificationsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string>();
+  const [actionError, setActionError] = useState<string>();
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -67,8 +69,17 @@ export function NotificationsScreen() {
   );
 
   const handleMarkRead = async (id: string) => {
+    const previous = notifications;
+    setActionError(undefined);
     setNotifications((current) => current.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
-    await markNotificationRead(id).catch(() => undefined);
+    setUnreadCount((count) => count == null ? count : Math.max(0, count - 1));
+    try {
+      await markNotificationRead(id);
+    } catch (error) {
+      setNotifications(previous);
+      setUnreadCount((count) => count == null ? count : count + 1);
+      setActionError(getAuthErrorMessage(error, "We couldn't update this notification. Please try again."));
+    }
   };
 
   const handleMarkAllRead = async () => {
@@ -88,15 +99,28 @@ export function NotificationsScreen() {
 
   const togglePreference = async (key: keyof Omit<NotificationPreferences, "id" | "userId" | "updatedAt">) => {
     if (!preferences) return;
+    const previous = preferences;
     const next = { ...preferences, [key]: !preferences[key] };
+    setActionError(undefined);
     setPreferences(next);
-    await updateNotificationPreferences({ [key]: next[key] }).catch(() => undefined);
+    try {
+      setPreferences(await updateNotificationPreferences({ [key]: next[key] }));
+    } catch (error) {
+      setPreferences(previous);
+      setActionError(getAuthErrorMessage(error, "We couldn't save your notification preference. Please try again."));
+    }
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try { await load(); } finally { setRefreshing(false); }
   };
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
       <FlatList
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`}
         contentContainerClassName="px-5 pb-10 pt-2"
         data={notifications}
@@ -111,6 +135,8 @@ export function NotificationsScreen() {
             <Text className="mb-6 text-sm leading-6 text-muted">Reminders, coach messages, and announcements.</Text>
             {isLoading ? <ActivityIndicator color="#2563EB" /> : null}
             {loadError ? <Text className="mb-3 text-sm text-red-600">{loadError}</Text> : null}
+            {actionError ? <Text accessibilityRole="alert" className="mb-3 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{actionError}</Text> : null}
+            {loadError ? <Pressable accessibilityRole="button" onPress={refresh} className="mb-3 self-start rounded-xl bg-blue-50 px-4 py-2"><Text className="font-semibold text-blue-700">Try again</Text></Pressable> : null}
             {notifications.length > 0 ? (
               <View className="mb-2">
                 {unreadCount != null && unreadCount > 0 ? <Text className="mb-2 text-center text-xs text-muted">{unreadCount} unread notification{unreadCount === 1 ? "" : "s"}</Text> : null}
@@ -143,7 +169,7 @@ export function NotificationsScreen() {
           );
         }}
         ListEmptyComponent={
-          !isLoading ? <Text className="mb-4 text-sm text-muted">You're all caught up.</Text> : null
+          !isLoading && !loadError ? <Text className="mb-4 text-sm text-muted">You're all caught up.</Text> : null
         }
         ListFooterComponent={
           preferences ? (
@@ -166,7 +192,7 @@ export function NotificationsScreen() {
                       </View>
                       <Text className="text-sm text-slate-800">{label}</Text>
                     </View>
-                    <Switch value={preferences[key]} onValueChange={() => togglePreference(key)} />
+                    <Switch accessibilityLabel={label} value={preferences[key]} onValueChange={() => togglePreference(key)} />
                   </View>
                 );
               })}

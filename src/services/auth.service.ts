@@ -232,7 +232,14 @@ export async function loginWithPassword(payload: { email: string; password: stri
   }
 }
 
-export async function registerWithPassword(payload: { fullName: string; email: string; phone: string; password: string; role: "USER" }) {
+export type CurrentLegalDocuments = { version: string; title: string; body: string; policyUrl?: string | null; termsVersion: string; termsTitle: string; termsBody: string; effectiveAt?: string };
+
+export async function getCurrentPrivacyNotice(): Promise<CurrentLegalDocuments> {
+  const response = await requestJson<JsonRecord>({ path: "/privacy/notice" });
+  return unwrapObject(response) as CurrentLegalDocuments;
+}
+
+export async function registerWithPassword(payload: { fullName: string; email: string; phone: string; password: string; role: "USER"; privacyNoticeAccepted: true; privacyNoticeVersion: string; termsAccepted: true; termsVersion: string }) {
   try {
     const response = await requestJson<JsonRecord>({
       path: AUTH_ENDPOINTS.register,
@@ -242,7 +249,11 @@ export async function registerWithPassword(payload: { fullName: string; email: s
         email: payload.email.trim().toLowerCase(),
         phone: payload.phone.trim(),
         password: payload.password,
-        role: payload.role
+        role: payload.role,
+        privacyNoticeAccepted: payload.privacyNoticeAccepted,
+        privacyNoticeVersion: payload.privacyNoticeVersion,
+        termsAccepted: payload.termsAccepted,
+        termsVersion: payload.termsVersion
       }
     });
 

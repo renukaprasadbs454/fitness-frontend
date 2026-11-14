@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, Pressable, Text, View } from "react-native";
+import { Linking, RefreshControl, ScrollView, Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialCommunityIcons from "@/components/Icon";
@@ -11,18 +11,20 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { RootStackParamList } from "@/types/navigation";
 import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
+import { notify } from "@/utils/alerts";
 import { getMyCoachProfile, type Coach } from "@/services/coach.service";
 import { getAppointments } from "@/services/appointment.service";
 import { getActivityReport } from "@/services/activity.service";
 import appConfig from "../../app.json";
 
-const userSettings = ["Membership Plans", "Notifications", "Privacy", "Payment Methods", "Help Center"];
-const coachSettings = ["Notifications", "Privacy", "Payout Details", "Help Center"];
+const userSettings = ["Membership Plans", "Notifications", "Privacy", "Terms of Service", "Payment Methods", "Help Center"];
+const coachSettings = ["Notifications", "Privacy", "Terms of Service", "Help Center"];
 
 const SETTINGS_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
   "Membership Plans": { icon: "star-outline", bg: "bg-blue-50", color: "#2563EB" },
   Notifications: { icon: "bell-outline", bg: "bg-sky-50", color: "#0EA5E9" },
   Privacy: { icon: "shield-lock-outline", bg: "bg-emerald-50", color: "#22C55E" },
+  "Terms of Service": { icon: "book-open-variant", bg: "bg-amber-50", color: "#D97706" },
   "Payment Methods": { icon: "credit-card-outline", bg: "bg-violet-50", color: "#7C3AED" },
   "Payout Details": { icon: "bank-outline", bg: "bg-violet-50", color: "#7C3AED" },
   "Help Center": { icon: "help-circle-outline", bg: "bg-amber-50", color: "#D97706" }
@@ -162,6 +164,7 @@ export function ProfileScreen() {
               if (item === "Membership Plans") navigation.navigate("Packages");
               else if (item === "Notifications") navigation.navigate("Notifications");
               else if (item === "Privacy") navigation.navigate("Privacy");
+              else if (item === "Terms of Service") navigation.navigate("Privacy");
               else if (item === "Payment Methods") navigation.navigate("PaymentMethods");
               else if (item === "Help Center") navigation.navigate("HelpCenter");
             }}
@@ -175,7 +178,7 @@ export function ProfileScreen() {
               ) : null}
               <Text className="text-sm text-slate-700">{item}</Text>
             </View>
-            {item === "Payout Details" ? null : <MaterialCommunityIcons name="chevron-right" size={20} color="#CBD5E1" />}
+            <MaterialCommunityIcons name="chevron-right" size={20} color="#CBD5E1" />
           </Pressable>
         );
       })}

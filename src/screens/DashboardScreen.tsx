@@ -300,11 +300,11 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
         actionBelow
       />
       <View className="mb-3 flex-row">
-        <StatCard label="Steps" value={todaySteps.toLocaleString()} detail="Today" />
+        <StatCard label="Steps Today" value={todaySteps.toLocaleString()} />
         <StatCard
-          label="Calories"
-          value={report ? (todayReport?.caloriesBurned ?? 0).toLocaleString() : "—"}
-          detail={report ? `Steps ${todayReport?.activityCalories ?? 0} · Workouts ${todayReport?.workoutCalories ?? 0} kcal` : undefined}
+          label="Calories Today"
+          value={(todayReport?.activityCalories ?? 0).toLocaleString()}
+          detail="From steps only"
         />
       </View>
       <View className="mb-6 flex-row">
