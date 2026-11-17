@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const base = require("./app.json").expo;
 
 const firebase = {
@@ -11,9 +13,15 @@ const firebase = {
 
 module.exports = ({ config }) => {
   const appConfig = { ...base, ...config, extra: { ...base.extra, ...config.extra, firebase } };
-  const googleServicesFile = process.env.FIREBASE_ANDROID_GOOGLE_SERVICES_FILE;
-  if (googleServicesFile) {
-    appConfig.android = { ...appConfig.android, googleServicesFile };
+  const envGoogleServices = process.env.FIREBASE_ANDROID_GOOGLE_SERVICES_FILE;
+  const defaultPath = path.resolve(__dirname, "google-services.json");
+  const resolvedGoogleServices = envGoogleServices || (fs.existsSync(defaultPath) ? "./google-services.json" : null);
+
+  if (resolvedGoogleServices) {
+    appConfig.android = { ...appConfig.android, googleServicesFile: resolvedGoogleServices };
+  } else if (appConfig.android && !fs.existsSync(defaultPath)) {
+    delete appConfig.android.googleServicesFile;
   }
+
   return appConfig;
 };

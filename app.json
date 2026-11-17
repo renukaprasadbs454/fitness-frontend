@@ -26,7 +26,11 @@
         "backgroundColor": "#0F172A"
       },
       "package": "com.fitnerve.app",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
         "android.permission.health.READ_EXERCISE"
@@ -37,7 +41,14 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/Fitnerve.png",
+          "color": "#0F172A",
+          "defaultChannel": "default"
+        }
+      ],
       "react-native-health-connect",
       [
         "expo-build-properties",

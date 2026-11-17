@@ -9,10 +9,18 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { SessionWatcher } from "./src/navigation/SessionWatcher";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
+import { setupNotificationResponseListener } from "./src/services/pushRegistration";
 import type { MainTabParamList, RootStackParamList } from "./src/types/navigation";
 
 export default function App() {
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
+
+  useEffect(() => {
+    const unsubscribeNotifications = setupNotificationResponseListener(navigationRef);
+    return () => {
+      unsubscribeNotifications();
+    };
+  }, [navigationRef]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
