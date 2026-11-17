@@ -31,7 +31,7 @@ if not exist "%ANDROID_DIR%\gradlew.bat" (
 
 pushd "%ANDROID_DIR%"
 
-set "GRADLE_ARGS=-PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+set "GRADLE_ARGS=-PreactNativeArchitectures=arm64-v8a,armeabi-v7a"
 
 echo [*] Building release APK with the project's Gradle wrapper...
 call gradlew.bat assembleRelease %GRADLE_ARGS%
