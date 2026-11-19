@@ -17,6 +17,9 @@ export function connectChatSocket(accessToken: string): Socket {
   const createdSocket = io(`${getApiOrigin()}/chat`, {
     auth: { token: accessToken },
     transports: ["websocket", "polling"],
+    // Some carrier / proxy paths block WebSocket upgrades. Let Socket.IO
+    // fall back to long-polling so chat remains live through those proxies.
+    tryAllTransports: true,
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 500,
