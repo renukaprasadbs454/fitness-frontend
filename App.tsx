@@ -4,7 +4,7 @@ import "./src/utils/nativewindInterop";
 import { useEffect } from "react";
 import { Alert, BackHandler } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { NavigationContainer, useNavigationContainerRef, type NavigationState } from "@react-navigation/native";
+import { NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { SessionWatcher } from "./src/navigation/SessionWatcher";
@@ -26,25 +26,16 @@ export default function App() {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (!navigationRef.isReady()) return false;
 
-      const state = navigationRef.getRootState();
-      const currentRoute = state.routes[state.index];
-      if (currentRoute?.name === "MainTabs") {
-        const tabsState = currentRoute.state as NavigationState<MainTabParamList> | undefined;
-        const activeTab = tabsState?.routes[tabsState.index]?.name;
-        if (activeTab && activeTab !== "Home") {
-          navigationRef.navigate("MainTabs", { screen: "Home" });
-          return true;
-        }
+      if (navigationRef.canGoBack()) {
+        navigationRef.goBack();
+        return true;
+      }
 
+      if (navigationRef.getCurrentRoute()?.name === "MainTabs") {
         Alert.alert("Exit FitNerve?", "Do you want to close the app?", [
           { text: "Stay", style: "cancel" },
           { text: "Exit", style: "destructive", onPress: () => BackHandler.exitApp() }
         ]);
-        return true;
-      }
-
-      if (navigationRef.canGoBack()) {
-        navigationRef.goBack();
         return true;
       }
       return false;

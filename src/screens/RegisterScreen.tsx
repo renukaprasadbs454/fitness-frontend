@@ -219,28 +219,33 @@ export function RegisterScreen({ navigation }: Props) {
           </Pressable>
         }
       />
-      <View className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-        <Text className="mb-3 font-semibold text-slate-900">Legal documents</Text>
+      <View className="mb-4 rounded-2xl border-2 border-sky-500 bg-sky-50 p-4">
+        <Text className="mb-3 text-base font-bold text-slate-900">Legal &amp; Privacy</Text>
         {noticeLoading ? <Text className="mb-3 text-sm text-slate-500">Loading the current documents…</Text> : null}
         {!noticeLoading && !privacyNotice ? <Text accessibilityRole="alert" className="mb-3 text-sm text-red-600">The current Privacy Policy and Terms are unavailable. Please try again later.</Text> : null}
-        <View className="mb-3 flex-row flex-wrap items-center justify-between">
-          <Text className="mr-2 flex-1 font-medium text-slate-800">{privacyNotice?.title || "Privacy Policy"}</Text>
-          <Pressable disabled={!privacyNotice} accessibilityRole="button" onPress={() => setOpenDocument("privacy")} className="rounded-xl bg-blue-100 px-3 py-2"><Text className="font-semibold text-blue-700">Read policy</Text></Pressable>
+        <View className="mb-3 flex-row items-start rounded-xl bg-sky-100/80 p-3">
+          <Pressable
+            disabled={noticeLoading || !privacyNotice?.termsBody || !privacyNotice?.body}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: privacyAccepted && termsAccepted, disabled: noticeLoading || !privacyNotice?.termsBody || !privacyNotice?.body }}
+            accessibilityLabel="Agree to the Terms and Conditions and consent to personal data processing described in the Privacy Policy"
+            onPress={() => {
+              const next = !(privacyAccepted && termsAccepted);
+              setPrivacyAccepted(next);
+              setTermsAccepted(next);
+            }}
+            className="mr-3 mt-0.5 h-7 w-7 items-center justify-center rounded border-2 border-sky-600 bg-white"
+          >
+            {privacyAccepted && termsAccepted ? <MaterialCommunityIcons name="check" size={20} color="#0284C7" /> : null}
+          </Pressable>
+          <View className="flex-1">
+            <Text className="text-sm font-semibold leading-5 text-slate-900">
+              I acknowledge that I have read and agree to the <Text accessibilityRole="link" onPress={() => setOpenDocument("terms")} className="underline">Terms &amp; Conditions</Text> and explicitly consent to the processing of my personal data as described in the <Text accessibilityRole="link" onPress={() => setOpenDocument("privacy")} className="underline">Privacy Policy</Text>.
+            </Text>
+          </View>
         </View>
-        <Pressable disabled={!privacyNotice} accessibilityRole="checkbox" accessibilityState={{ checked: privacyAccepted, disabled: noticeLoading || !privacyNotice }} onPress={() => setPrivacyAccepted((value) => !value)} className="mb-1 flex-row items-start">
-          <MaterialCommunityIcons name={privacyAccepted ? "check-circle" : "check-circle-outline"} size={22} color={privacyAccepted ? "#2563EB" : "#64748B"} />
-          <Text className="ml-2 flex-1 text-sm leading-5 text-slate-700">I have read and accept the Privacy Policy (version {privacyNotice?.version || "—"}).</Text>
-        </Pressable>
-        {errors.privacy ? <Text className="mb-2 ml-7 text-xs text-red-600">{errors.privacy}</Text> : null}
-        <View className="mb-3 mt-2 flex-row flex-wrap items-center justify-between border-t border-slate-200 pt-3">
-          <Text className="mr-2 flex-1 font-medium text-slate-800">{privacyNotice?.termsTitle || "Terms and Conditions"}</Text>
-          <Pressable disabled={!privacyNotice?.termsBody} accessibilityRole="button" onPress={() => setOpenDocument("terms")} className="rounded-xl bg-violet-100 px-3 py-2"><Text className="font-semibold text-violet-700">Read terms</Text></Pressable>
-        </View>
-        <Pressable disabled={!privacyNotice?.termsBody} accessibilityRole="checkbox" accessibilityState={{ checked: termsAccepted, disabled: noticeLoading || !privacyNotice?.termsBody }} onPress={() => setTermsAccepted((value) => !value)} className="flex-row items-start">
-          <MaterialCommunityIcons name={termsAccepted ? "check-circle" : "check-circle-outline"} size={22} color={termsAccepted ? "#2563EB" : "#64748B"} />
-          <Text className="ml-2 flex-1 text-sm leading-5 text-slate-700">I have read and accept the Terms and Conditions (version {privacyNotice?.termsVersion || "—"}).</Text>
-        </Pressable>
-        {errors.terms ? <Text className="mt-1 ml-7 text-xs text-red-600">{errors.terms}</Text> : null}
+        <Text className="text-xs leading-4 text-slate-700"><Text className="font-bold">*</Text> This checkbox must be selected to proceed, in compliance with the Digital Personal Data Protection Act (DPDP Act).</Text>
+        {errors.privacy || errors.terms ? <Text className="mt-2 text-xs text-red-600">{errors.privacy || errors.terms}</Text> : null}
       </View>
       <Modal visible={openDocument !== null} animationType="slide" transparent onRequestClose={() => setOpenDocument(null)}>
         <View className="flex-1 justify-end bg-black/40">

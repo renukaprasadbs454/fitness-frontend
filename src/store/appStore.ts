@@ -48,6 +48,7 @@ type AppState = {
   authUser: AuthUser | null;
   profile: Profile;
   todaySteps: number;
+  unreadNotificationCount: number;
   completeOnboarding: () => void;
   bootstrapAuth: () => Promise<AppRoute>;
   login: (email: string, password: string) => Promise<AuthSession | null>;
@@ -58,6 +59,7 @@ type AppState = {
   resetPassword: (payload: { email: string; code: string; newPassword: string }) => Promise<PasswordResetResult>;
   refreshProfile: () => Promise<void>;
   setTodaySteps: (steps: number) => void;
+  setUnreadNotificationCount: (count: number) => void;
   updateProfile: (payload: {
     name: string;
     username?: string;
@@ -183,6 +185,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   authUser: null,
   profile: emptyProfile,
   todaySteps: 0,
+  unreadNotificationCount: 0,
   completeOnboarding: () => set({ hasCompletedOnboarding: true }),
   bootstrapAuth: async () => {
     set({ isRestoringSession: true, authStatus: "loading" });
@@ -214,11 +217,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
 
       const nextRoute: AppRoute = get().hasCompletedOnboarding ? "Login" : "Onboarding";
-      set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null });
+      set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null, unreadNotificationCount: 0 });
       return nextRoute;
     } catch {
       const nextRoute: AppRoute = get().hasCompletedOnboarding ? "Login" : "Onboarding";
-      set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null });
+      set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null, unreadNotificationCount: 0 });
       return nextRoute;
     } finally {
       set({ isRestoringSession: false });
@@ -257,7 +260,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           profile: mapUserToProfile(result.user ?? null, state.profile, isSameUser(state.authUser, result.user))
         }));
       } else {
-        set({ authStatus: "unauthenticated", isAuthenticated: false, authSession: null, authUser: null });
+        set({ authStatus: "unauthenticated", isAuthenticated: false, authSession: null, authUser: null, unreadNotificationCount: 0 });
       }
 
       return { session: result.session, requiresVerification: result.requiresVerification, email: result.email };
@@ -304,7 +307,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         }));
       } else {
         await logoutFromBackend();
-        set({ authStatus: "unauthenticated", isAuthenticated: false, authSession: null, authUser: null });
+        set({ authStatus: "unauthenticated", isAuthenticated: false, authSession: null, authUser: null, unreadNotificationCount: 0 });
       }
 
       return { session: result.session };
@@ -322,6 +325,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
   setTodaySteps: (steps) => set({ todaySteps: steps }),
+  setUnreadNotificationCount: (count) => set({ unreadNotificationCount: Math.max(0, count) }),
   updateProfile: async ({ name, username, age, weight, height, gender, fitnessGoals, profileImageUri }) =>
     set((state) => ({
       profile: {
@@ -348,6 +352,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const refreshToken = get().authSession?.refreshToken;
     await logoutFromBackend(refreshToken);
     // Clear the profile too, so the next person to sign in on this device never sees it.
-    set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null, profile: emptyProfile });
+    set({ isAuthenticated: false, authStatus: "unauthenticated", authSession: null, authUser: null, profile: emptyProfile, unreadNotificationCount: 0 });
   }
 }));

@@ -158,6 +158,7 @@ export function AppNavigator() {
       <Stack.Screen name="MainTabs">
         {() => (
           <Tabs.Navigator
+            backBehavior="history"
             screenOptions={({ route }) => ({
               headerShown: false,
               tabBarActiveTintColor: colors.primary,

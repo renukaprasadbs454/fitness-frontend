@@ -8,6 +8,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   getNotifications,
+  getUnreadNotificationCount,
   getNotificationPreferences,
   markAllNotificationsRead,
   markNotificationRead,
@@ -19,6 +20,7 @@ import {
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { notify } from "@/utils/alerts";
+import { useAppStore } from "@/store/appStore";
 
 const TYPE_ICON: Record<NotificationType, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
   WORKOUT_REMINDER: { icon: "run-fast", bg: "bg-orange-50", color: "#F97316" },
@@ -38,6 +40,7 @@ const PREFERENCE_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcon
 };
 
 export function NotificationsScreen() {
+  const setAppUnreadCount = useAppStore((state) => state.setUnreadNotificationCount);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreferences>();
   const [isLoading, setIsLoading] = useState(true);
@@ -52,15 +55,29 @@ export function NotificationsScreen() {
     setLoadError(undefined);
     const [notificationsResult, unreadResult, preferencesResult] = await Promise.allSettled([
       getNotifications(),
-      getNotifications({ unreadOnly: true, limit: 1 }),
+      getUnreadNotificationCount(),
       getNotificationPreferences()
     ]);
     if (notificationsResult.status === "fulfilled") setNotifications(notificationsResult.value.items);
     else setLoadError(getAuthErrorMessage(notificationsResult.reason, "Unable to load notifications."));
-    if (unreadResult.status === "fulfilled") setUnreadCount(unreadResult.value.meta?.total ?? 0);
+    if (unreadResult.status === "fulfilled") {
+      const unread = unreadResult.value;
+      setUnreadCount(unread);
+      setAppUnreadCount(unread);
+      if (unread > 0) {
+        try {
+          await markAllNotificationsRead();
+          setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+          setUnreadCount(0);
+          setAppUnreadCount(0);
+        } catch (error) {
+          setActionError(getAuthErrorMessage(error, "Couldn't mark notifications as read."));
+        }
+      }
+    }
     if (preferencesResult.status === "fulfilled") setPreferences(preferencesResult.value);
     setIsLoading(false);
-  }, []);
+  }, [setAppUnreadCount]);
 
   useFocusEffect(
     useCallback(() => {
@@ -73,11 +90,13 @@ export function NotificationsScreen() {
     setActionError(undefined);
     setNotifications((current) => current.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
     setUnreadCount((count) => count == null ? count : Math.max(0, count - 1));
+    setAppUnreadCount(Math.max(0, useAppStore.getState().unreadNotificationCount - 1));
     try {
       await markNotificationRead(id);
     } catch (error) {
       setNotifications(previous);
       setUnreadCount((count) => count == null ? count : count + 1);
+      setAppUnreadCount(useAppStore.getState().unreadNotificationCount + 1);
       setActionError(getAuthErrorMessage(error, "We couldn't update this notification. Please try again."));
     }
   };
@@ -89,6 +108,7 @@ export function NotificationsScreen() {
       await markAllNotificationsRead();
       setNotifications((current) => current.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
+      setAppUnreadCount(0);
       notify("Notifications updated", "All notifications are now marked as read.");
     } catch (error) {
       notify("Couldn't mark notifications as read", getAuthErrorMessage(error, "Please try again."));
@@ -140,12 +160,18 @@ export function NotificationsScreen() {
             {notifications.length > 0 ? (
               <View className="mb-2">
                 {unreadCount != null && unreadCount > 0 ? <Text className="mb-2 text-center text-xs text-muted">{unreadCount} unread notification{unreadCount === 1 ? "" : "s"}</Text> : null}
-                <PrimaryButton
-                  title={isMarkingAllRead ? "Marking as read…" : unreadCount === 0 ? "All caught up" : "Mark all as read"}
-                  onPress={handleMarkAllRead}
-                  loading={isMarkingAllRead}
-                  disabled={unreadCount === 0 || isLoading}
-                />
+                {unreadCount === 0 ? (
+                  <View className="rounded-2xl bg-emerald-50 px-4 py-3">
+                    <Text className="text-center text-sm font-medium text-emerald-700">All caught up</Text>
+                  </View>
+                ) : (
+                  <PrimaryButton
+                    title={isMarkingAllRead ? "Marking as read…" : "Mark all as read"}
+                    onPress={handleMarkAllRead}
+                    loading={isMarkingAllRead}
+                    disabled={isLoading}
+                  />
+                )}
               </View>
             ) : null}
           </>

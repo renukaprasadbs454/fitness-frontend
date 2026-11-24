@@ -17,7 +17,7 @@ import { getUpcoming, type UpcomingCalendarItem } from "@/services/calendar.serv
 import { getRecommendedWorkouts, type WorkoutPlan } from "@/services/workout.service";
 import { syncHealthConnectStepSummary } from "@/services/healthConnect.service";
 import { getAppointments, type Appointment } from "@/services/appointment.service";
-import { getNotifications } from "@/services/notification.service";
+import { getUnreadNotificationCount } from "@/services/notification.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type Nav = CompositeNavigationProp<
@@ -40,11 +40,12 @@ function formatSessionTime(iso: string) {
 }
 
 function DashboardHeader({ onPressNotifications }: { onPressNotifications: () => void }) {
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const unreadNotifications = useAppStore((state) => state.unreadNotificationCount);
+  const setUnreadNotifications = useAppStore((state) => state.setUnreadNotificationCount);
   useFocusEffect(useCallback(() => {
     let active = true;
-    const refreshCount = () => getNotifications({ unreadOnly: true, limit: 1 }).then(({ meta }) => {
-      if (active) setUnreadNotifications(meta?.total ?? 0);
+    const refreshCount = () => getUnreadNotificationCount().then((count) => {
+      if (active) setUnreadNotifications(count);
     }).catch(() => undefined);
     void refreshCount();
     const timer = setInterval(refreshCount, 30000);

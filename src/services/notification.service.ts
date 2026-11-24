@@ -39,6 +39,12 @@ export async function getNotifications(params: { unreadOnly?: boolean; page?: nu
   return { items: response.data, meta: response.meta };
 }
 
+/** The badge must use the server's authoritative unread count, not a page meta total. */
+export async function getUnreadNotificationCount(): Promise<number> {
+  const response = await authedRequest<ApiEnvelope<{ count: number }>>({ path: "/notifications/unread-count" });
+  return Math.max(0, Number(response.data?.count) || 0);
+}
+
 export async function markNotificationRead(id: string) {
   await authedRequest({ path: `/notifications/${id}/read`, method: "PATCH" });
 }
