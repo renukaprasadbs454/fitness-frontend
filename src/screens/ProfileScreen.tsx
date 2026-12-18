@@ -17,7 +17,7 @@ import { getAppointments } from "@/services/appointment.service";
 import { getActivityReport } from "@/services/activity.service";
 import appConfig from "../../app.json";
 
-const userSettings = ["Membership Plans", "Notifications", "Privacy", "Terms of Service", "Payment Methods", "Help Center"];
+const userSettings = ["Membership Plans", "Notifications", "Privacy", "Terms of Service", "Payment History", "Help Center"];
 const coachSettings = ["Notifications", "Privacy", "Terms of Service", "Help Center"];
 
 const SETTINGS_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; color: string }> = {
@@ -25,7 +25,7 @@ const SETTINGS_ICON: Record<string, { icon: keyof typeof MaterialCommunityIcons.
   Notifications: { icon: "bell-outline", bg: "bg-sky-50", color: "#0EA5E9" },
   Privacy: { icon: "shield-lock-outline", bg: "bg-emerald-50", color: "#22C55E" },
   "Terms of Service": { icon: "book-open-variant", bg: "bg-amber-50", color: "#D97706" },
-  "Payment Methods": { icon: "credit-card-outline", bg: "bg-violet-50", color: "#7C3AED" },
+  "Payment History": { icon: "credit-card-outline", bg: "bg-violet-50", color: "#7C3AED" },
   "Payout Details": { icon: "bank-outline", bg: "bg-violet-50", color: "#7C3AED" },
   "Help Center": { icon: "help-circle-outline", bg: "bg-amber-50", color: "#D97706" }
 };
@@ -165,7 +165,7 @@ export function ProfileScreen() {
               else if (item === "Notifications") navigation.navigate("Notifications");
               else if (item === "Privacy") navigation.navigate("Privacy");
               else if (item === "Terms of Service") navigation.navigate("Privacy");
-              else if (item === "Payment Methods") navigation.navigate("PaymentMethods");
+              else if (item === "Payment History") navigation.navigate("PaymentMethods");
               else if (item === "Help Center") navigation.navigate("HelpCenter");
             }}
             className="mb-3 flex-row items-center justify-between rounded-[26px] bg-white p-4 shadow-soft shadow-slate-900/5"

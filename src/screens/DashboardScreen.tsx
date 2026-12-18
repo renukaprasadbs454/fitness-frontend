@@ -366,7 +366,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
       ))}
     </ScrollView>
       <Pressable
-        onPress={() => navigation.navigate("Booking")}
+        onPress={() => navigation.navigate("Packages")}
         accessibilityRole="button"
         accessibilityLabel="Book Appointment"
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}

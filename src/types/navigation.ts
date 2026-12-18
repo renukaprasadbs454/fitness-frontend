@@ -1,5 +1,6 @@
 import { NavigatorScreenParams } from "@react-navigation/native";
 import type { ProgressPhotoSession } from "@/services/progress.service";
+import type { Product } from "@/services/commerce.service";
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -22,13 +23,13 @@ export type RootStackParamList = {
   WorkoutDetails: { workoutId: string };
   CreateCustomWorkout: undefined;
   CustomWorkoutDetails: { customWorkoutId: string };
-  Booking: { coachId?: string } | undefined;
+  Booking: { coachId?: string; bookingKind?: "STANDARD" | "CONSULTATION" | "SESSION_CREDIT" } | undefined;
   GoogleCalendarPreview: undefined;
   Activity: undefined;
   ActivityFeed: undefined;
   Privacy: undefined;
-  Packages: undefined;
-  PaymentMethods: { packageId?: string } | undefined;
+  Packages: { coachId?: string } | undefined;
+  PaymentMethods: { product: Product; coachId?: string } | undefined;
   HelpCenter: undefined;
   Coaches: undefined;
   CoachDetail: { coachId: string };

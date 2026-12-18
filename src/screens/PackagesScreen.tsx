@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
@@ -9,25 +9,31 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { formatDuration, formatPrice, getMembership, getPackages, type MembershipPackage, type MembershipStatus } from "@/services/package.service";
+import { getCommerceCatalog, supportsRazorpay, type CommerceCatalog } from "@/services/commerce.service";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function PackagesScreen() {
   const navigation = useNavigation<Nav>();
+  const coachId = useRoute<RouteProp<RootStackParamList, "Packages">>().params?.coachId;
   const [packages, setPackages] = useState<MembershipPackage[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [membership, setMembership] = useState<MembershipStatus | null>(null);
+  const [commerce, setCommerce] = useState<CommerceCatalog>();
 
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(undefined);
 
     try {
-      const [items, current] = await Promise.all([getPackages(), getMembership().catch(() => null)]);
+      const [items, current, options] = await Promise.all([
+        getPackages(), getMembership(), getCommerceCatalog()
+      ]);
       setPackages(items);
       setMembership(current);
+      setCommerce(options);
       // Pre-select the highlighted offer (the one carrying a badge), else the first.
       setSelectedId((id) => items.some((pkg) => pkg.id === id) ? id : (items.find((p) => p.badge) ?? items[0])?.id);
     } catch (err) {
@@ -69,18 +75,50 @@ export function PackagesScreen() {
           </View>
         ) : null}
 
+        {commerce?.consultationAvailable ? (
+          <View className="mb-5 gap-2 rounded-[24px] bg-white p-5">
+            <Text className="text-lg font-bold text-text">Free consultation</Text>
+            <Text className="text-sm text-muted">One 30-minute consultation per verified phone number.</Text>
+            <PrimaryButton title="Book free consultation" onPress={() => navigation.navigate("Booking", { coachId, bookingKind: "CONSULTATION" })} />
+          </View>
+        ) : null}
+
+        {membership?.status === "ACTIVE" ? (
+          <View className="mb-5 gap-3 rounded-[24px] bg-white p-5">
+            {membership.package.access?.coachBooking !== false ? (
+              <PrimaryButton title="Book a coaching session" onPress={() => navigation.navigate("Booking", { coachId, bookingKind: "STANDARD" })} />
+            ) : null}
+            {(commerce?.sessionCredits ?? 0) > 0 ? (
+              <PrimaryButton title={`Use a session credit (${commerce?.sessionCredits} available)`}
+                onPress={() => navigation.navigate("Booking", { coachId, bookingKind: "SESSION_CREDIT" })} />
+            ) : null}
+            {commerce?.checkoutAvailable && supportsRazorpay("SESSION_PACK") && commerce.packs.length > 0 ? (
+              <View className="gap-2">
+                <Text className="font-bold text-text">Extra coaching sessions</Text>
+                {commerce.packs.map((pack) => (
+                  <Pressable key={pack.size} accessibilityRole="button" className="flex-row justify-between rounded-xl border border-border p-3"
+                    onPress={() => navigation.navigate("PaymentMethods", { product: { type: "SESSION_PACK", packSize: pack.size }, coachId })}>
+                    <Text className="font-semibold text-text">{pack.size} sessions</Text>
+                    <Text className="font-semibold text-primary">{formatPrice(pack.amountPaise / 100)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {packages.map((pkg) => (
           <PackageCard key={pkg.id} pkg={pkg} selected={pkg.id === selectedId} onPress={() => setSelectedId(pkg.id)} />
         ))}
       </ScrollView>
 
-      {selected ? (
+      {selected && commerce?.checkoutAvailable && supportsRazorpay("MEMBERSHIP") ? (
         <View className={`border-t border-border bg-white px-5 pb-6 pt-4 ${WEB_CONTAINED_2XL}`}>
           <View className="mb-3 flex-row items-center justify-between">
             <Text className="text-sm text-muted">{`${selected.name} · ${formatDuration(selected.durationMonths, selected.durationDays)}`}</Text>
             <Text className="text-lg font-bold text-text">{formatPrice(selected.price, selected.currency)}</Text>
           </View>
-          <PrimaryButton title="Continue to payment" onPress={() => navigation.navigate("PaymentMethods", { packageId: selected.id })} />
+          <PrimaryButton title="Continue to payment" onPress={() => navigation.navigate("PaymentMethods", { product: { type: "MEMBERSHIP", packageId: selected.id }, coachId })} />
         </View>
       ) : null}
     </SafeAreaView>

@@ -4,9 +4,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
+import { InputField } from "@/components/InputField";
 import { createAppointment } from "@/services/appointment.service";
 import { createRoom } from "@/services/chat.service";
 import { requiresMembership } from "@/services/package.service";
+import { sendConsultationCode, verifyConsultationCode } from "@/services/commerce.service";
 import { getCoaches, getCoachAvailability, getCoachBookingWindows, type Coach, type CoachAvailabilitySlot, type CoachBookedWindow, type DayOfWeek } from "@/services/coach.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { getFavoriteCoachIds, setCoachFavorite } from "@/services/engagement.service";
@@ -109,8 +111,14 @@ export function BookingScreen() {
   const [coachId, setCoachId] = useState<string | undefined>(assignedCoachId ?? route.params?.coachId);
   const [availability, setAvailability] = useState<CoachAvailabilitySlot[]>([]);
   const [bookedWindows, setBookedWindows] = useState<CoachBookedWindow[]>([]);
-  // Sessions are fixed at one hour, with a new start time every 30 minutes.
-  const durationMinutes = 60;
+  const bookingKind = route.params?.bookingKind ?? "STANDARD";
+  const isConsultation = bookingKind === "CONSULTATION";
+  const durationMinutes = isConsultation ? 30 : 60;
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [challenge, setChallenge] = useState("");
+  const [consultationToken, setConsultationToken] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const [sessionType, setSessionType] = useState(sessionTypes[0]);
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date();
@@ -218,11 +226,17 @@ export function BookingScreen() {
     setError(undefined);
 
     try {
+      if (isConsultation && !consultationToken) {
+        setError("Verify your phone number first.");
+        return;
+      }
       await createAppointment({
         coachId,
-        title: sessionType,
+        title: isConsultation ? "Free consultation" : sessionType,
         scheduledAt: scheduledAt.toISOString(),
-        durationMinutes
+        durationMinutes: isConsultation ? undefined : durationMinutes,
+        bookingKind,
+        consultationToken: isConsultation ? consultationToken : undefined
       });
 
       // Best-effort: open a chat room with this coach so the user can
@@ -234,12 +248,30 @@ export function BookingScreen() {
       navigation.navigate("MainTabs", { screen: "Appointments" });
     } catch (err) {
       if (requiresMembership(err)) {
-        navigation.navigate("Packages");
+        navigation.navigate("Packages", { coachId });
         return;
       }
       setError(getAuthErrorMessage(err, "Unable to book this session."));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleVerification() {
+    setVerifying(true);
+    setError(undefined);
+    try {
+      if (challenge) {
+        const result = await verifyConsultationCode(challenge, code);
+        setConsultationToken(result.consultationToken);
+      } else {
+        const result = await sendConsultationCode(phone);
+        setChallenge(result.challenge);
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to verify your phone.");
+    } finally {
+      setVerifying(false);
     }
   }
 
@@ -299,8 +331,30 @@ export function BookingScreen() {
         contentContainerClassName="px-5 pb-32 pt-5"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshBooking} tintColor="#2563EB" colors={["#2563EB"]} />}
       >
-        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Book Session</Text>
-        <Text className="mb-6 text-sm leading-6 text-muted">Quickly schedule a session with your coach.</Text>
+        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">{isConsultation ? "Book free consultation" : "Book Session"}</Text>
+        {isConsultation ? (
+          <View className="mb-5 rounded-[20px] bg-white p-4">
+            <Text className="mb-3 text-sm text-muted">Verify your phone by SMS to book your one free consultation.</Text>
+            {consultationToken ? <Text className="font-semibold text-emerald-700">Phone verified</Text> : (
+              <>
+                <InputField label="Phone number" placeholder="+91 98765 43210" keyboardType="phone-pad"
+                  value={phone} onChangeText={setPhone} editable={!challenge && !verifying} maxLength={32} />
+                {challenge ? (
+                  <InputField label="SMS code" placeholder="Verification code" keyboardType="number-pad"
+                    textContentType="oneTimeCode" value={code} onChangeText={setCode} editable={!verifying} maxLength={10} />
+                ) : null}
+                <PrimaryButton title={challenge ? "Verify code" : "Send SMS code"} onPress={handleVerification}
+                  loading={verifying} disabled={challenge ? code.trim().length < 4 : phone.trim().length < 8} />
+              </>
+            )}
+            {challenge ? (
+              <Pressable disabled={verifying || loading} onPress={() => { setChallenge(""); setCode(""); setConsultationToken(""); }}>
+                <Text className="mt-3 font-semibold text-primary">Change number or request a new code</Text>
+              </Pressable>
+            ) : null}
+            {error ? <Text className="mt-3 text-sm text-orange-600">{error}</Text> : null}
+          </View>
+        ) : <Text className="mb-6 text-sm text-muted">{bookingKind === "SESSION_CREDIT" ? "This booking uses one extra session credit." : "Choose a time with your coach."}</Text>}
 
         <SectionHeader title="Coach" subtitle="Tap the star to add a coach to your favourites" />
         <View className="mb-4 rounded-[20px] bg-white p-4">
@@ -319,6 +373,7 @@ export function BookingScreen() {
           </Pressable>
         ) : null}
 
+        {!isConsultation ? <>
         <SectionHeader title="Session Type" />
         <View className="mb-4 rounded-[20px] bg-white p-4">
           {sessionTypes.map((s) => (
@@ -327,6 +382,7 @@ export function BookingScreen() {
             </Pressable>
           ))}
         </View>
+        </> : null}
 
         <SectionHeader title="Date" subtitle="Green dates have an opening for the selected duration; red dates have no free time." />
         <View className="mb-4 rounded-[20px] bg-white p-3">
@@ -354,7 +410,7 @@ export function BookingScreen() {
           </ScrollView>
         </View>
 
-        <SectionHeader title="Time" subtitle="60-minute sessions · new start times every 30 minutes." />
+        <SectionHeader title="Time" subtitle={`${durationMinutes}-minute sessions · new start times every 30 minutes.`} />
         <View className="mb-6 rounded-[20px] bg-white p-4">
           {timeSlots.length > 0 ? (
             timeSlots.map((slot) => (
@@ -379,7 +435,7 @@ export function BookingScreen() {
         </View>
 
         {error ? <Text className="mb-4 px-2 text-sm text-orange-500">{error}</Text> : null}
-        <PrimaryButton title="Confirm Booking" onPress={handleConfirm} loading={loading} />
+        <PrimaryButton title="Confirm Booking" onPress={handleConfirm} loading={loading} disabled={isConsultation && !consultationToken} />
       </ScrollView>
     </SafeAreaView>
   );

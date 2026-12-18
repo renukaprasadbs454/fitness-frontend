@@ -195,7 +195,7 @@ export function CoachDetailScreen() {
 
         {isCoach || (assignedCoachId && assignedCoachId !== coach.id) ? null : (
           <View className="mt-4">
-            <PrimaryButton title="Book Appointment" onPress={() => navigation.navigate("Booking", { coachId: coach.id })} />
+            <PrimaryButton title="Book Appointment" onPress={() => navigation.navigate("Packages", { coachId: coach.id })} />
           </View>
         )}
         {isCoach || (assignedCoachId && assignedCoachId !== coach.id) ? null : canChat ? (

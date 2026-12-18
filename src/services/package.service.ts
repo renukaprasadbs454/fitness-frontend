@@ -19,17 +19,6 @@ export type MembershipPackage = {
   badge: string | null;
 };
 
-export type CheckoutMethod = "CARD" | "UPI" | "NETBANKING" | "WALLET";
-
-export type CheckoutResult = {
-  paymentId: string;
-  status: "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED";
-  amount: number;
-  currency: string;
-  method: CheckoutMethod;
-  package: MembershipPackage;
-};
-
 export async function getPackages(): Promise<MembershipPackage[]> {
   const response = await authedRequest<ApiEnvelope<MembershipPackage[]>>({ path: "/packages" });
   return response.data;
@@ -37,7 +26,7 @@ export async function getPackages(): Promise<MembershipPackage[]> {
 
 export type MembershipStatus = {
   id: string;
-  package: { id: string; name: string };
+  package: { id: string; name: string; access?: { coachBooking?: boolean } };
   status: "ACTIVE" | "EXPIRED" | "REVOKED" | "SCHEDULED";
   source: "TRIAL" | "PAYMENT";
   startsAt: string;
@@ -51,15 +40,6 @@ export async function getMembership(): Promise<MembershipStatus | null> {
 
 export function requiresMembership(error: unknown) {
   return error instanceof ApiError && error.code === "MEMBERSHIP_REQUIRED";
-}
-
-export async function checkoutPackage(packageId: string, method: CheckoutMethod): Promise<CheckoutResult> {
-  const response = await authedRequest<ApiEnvelope<CheckoutResult>>({
-    path: `/packages/${packageId}/checkout`,
-    method: "POST",
-    body: { method }
-  });
-  return response.data;
 }
 
 export function formatPrice(amount: number, currency = "INR") {

@@ -269,7 +269,7 @@ export function GoogleCalendarPreview() {
           <PrimaryButton
             icon="calendar-plus"
             title={isCoach ? "Schedule Session" : "Book Session"}
-            onPress={() => (isCoach ? navigation.navigate("ScheduleSession") : navigation.navigate("Booking"))}
+            onPress={() => (isCoach ? navigation.navigate("ScheduleSession") : navigation.navigate("Packages"))}
           />
         </View>
       ) : (
