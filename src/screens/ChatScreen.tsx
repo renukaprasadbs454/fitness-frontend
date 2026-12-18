@@ -18,12 +18,14 @@ import {
   onPresenceUpdate,
   onTyping,
   onSocketConnect,
+  onChatMembershipRequired,
   leaveRoom,
   sendMessage as sendSocketMessage,
   sendTyping,
   isSocketConnected
 } from "@/services/chatSocket";
 import { pickImage } from "@/utils/imagePicker";
+import { requiresMembership } from "@/services/package.service";
 import { RemoteImage } from "@/components/RemoteImage";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { markNotificationsByTypeRead } from "@/services/notification.service";
@@ -197,9 +199,15 @@ export function ChatScreen() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      const offMembershipRequired = onChatMembershipRequired(() => {
+        if (!cancelled) navigation.navigate("Packages");
+      });
 
       (async () => {
-        const list = await getRooms().catch(() => []);
+        const list = await getRooms().catch((error) => {
+          if (!cancelled && requiresMembership(error)) navigation.navigate("Packages");
+          return [];
+        });
         if (cancelled) return;
         setRooms(list);
 
@@ -219,10 +227,11 @@ export function ChatScreen() {
 
       return () => {
         cancelled = true;
+        offMembershipRequired();
         clearTimeout(chatReadSyncTimerRef.current);
         if (roomRef.current) leaveRoom(roomRef.current.id);
       };
-    }, [openRoom, tabNavigation])
+    }, [navigation, openRoom, tabNavigation])
   );
 
   useEffect(() => {
@@ -341,6 +350,10 @@ export function ChatScreen() {
       const message = await sendImageMessage(room.id, image);
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
     } catch (error) {
+      if (requiresMembership(error)) {
+        navigation.navigate("Packages");
+        return;
+      }
       notify("Photo not sent", getAuthErrorMessage(error, "We couldn't send that photo. Please try again."));
     } finally {
       setIsSendingImage(false);

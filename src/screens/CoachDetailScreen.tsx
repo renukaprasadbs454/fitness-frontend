@@ -11,6 +11,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { RootStackParamList } from "@/types/navigation";
 import { getCoachById, type Coach } from "@/services/coach.service";
 import { createRoom } from "@/services/chat.service";
+import { requiresMembership } from "@/services/package.service";
 import {
   REPORT_REASONS,
   getFavoriteCoachIds,
@@ -202,8 +203,13 @@ export function CoachDetailScreen() {
             <PrimaryButton
               title="Message"
               onPress={async () => {
-                const room = await createRoom(coach.id).catch(() => undefined);
-                navigation.navigate("MainTabs", { screen: "Chat", params: room ? { roomId: room.id } : undefined });
+                try {
+                  const room = await createRoom(coach.id);
+                  navigation.navigate("MainTabs", { screen: "Chat", params: { roomId: room.id } });
+                } catch (error) {
+                  if (requiresMembership(error)) navigation.navigate("Packages");
+                  else navigation.navigate("MainTabs", { screen: "Chat" });
+                }
               }}
             />
           </View>

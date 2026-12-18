@@ -5,6 +5,16 @@ import type { ChatMessage } from "./chat.service";
 let socket: Socket | null = null;
 let socketToken: string | null = null;
 const joinedRoomIds = new Set<string>();
+const membershipListeners = new Set<() => void>();
+
+function notifyMembershipRequired() {
+  membershipListeners.forEach((listener) => listener());
+}
+
+export function onChatMembershipRequired(listener: () => void) {
+  membershipListeners.add(listener);
+  return () => { membershipListeners.delete(listener); };
+}
 
 export function connectChatSocket(accessToken: string): Socket {
   if (socket && socketToken === accessToken && (socket.connected || socket.active)) {
@@ -31,6 +41,10 @@ export function connectChatSocket(accessToken: string): Socket {
     for (const roomId of joinedRoomIds) socket?.emit("room:join", { roomId });
   });
   createdSocket.on("connect_error", (error) => {
+    if ((error as Error & { data?: { code?: string } }).data?.code === "MEMBERSHIP_REQUIRED") {
+      notifyMembershipRequired();
+      return;
+    }
     if (!/token/i.test(error.message)) return;
     void import("@/services/httpClient").then(({ refreshAccessTokenForLiveConnection }) => refreshAccessTokenForLiveConnection())
       .then((freshToken) => {
@@ -43,6 +57,7 @@ export function connectChatSocket(accessToken: string): Socket {
       })
       .catch(() => undefined);
   });
+  createdSocket.on("membership:required", notifyMembershipRequired);
 
   return socket;
 }
@@ -69,7 +84,8 @@ export function sendMessage(roomId: string, body: string): Promise<{ ok: boolean
       return;
     }
 
-    socket.emit("message:send", { roomId, type: "TEXT", body }, (ack: { ok: boolean; message?: ChatMessage; error?: string }) => {
+    socket.emit("message:send", { roomId, type: "TEXT", body }, (ack: { ok: boolean; message?: ChatMessage; error?: string; code?: string }) => {
+      if (ack?.code === "MEMBERSHIP_REQUIRED") notifyMembershipRequired();
       resolve(ack);
     });
   });

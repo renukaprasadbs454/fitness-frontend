@@ -6,6 +6,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { SectionHeader } from "@/components/SectionHeader";
 import { createAppointment } from "@/services/appointment.service";
 import { createRoom } from "@/services/chat.service";
+import { requiresMembership } from "@/services/package.service";
 import { getCoaches, getCoachAvailability, getCoachBookingWindows, type Coach, type CoachAvailabilitySlot, type CoachBookedWindow, type DayOfWeek } from "@/services/coach.service";
 import { getAuthErrorMessage } from "@/services/auth.service";
 import { getFavoriteCoachIds, setCoachFavorite } from "@/services/engagement.service";
@@ -232,6 +233,10 @@ export function BookingScreen() {
 
       navigation.navigate("MainTabs", { screen: "Appointments" });
     } catch (err) {
+      if (requiresMembership(err)) {
+        navigation.navigate("Packages");
+        return;
+      }
       setError(getAuthErrorMessage(err, "Unable to book this session."));
     } finally {
       setLoading(false);

@@ -76,7 +76,9 @@ export function PaymentMethodsScreen() {
 
     setIsPaying(true);
     try {
-      setOrder(await checkoutPackage(packageId, selectedMethod.brand === "UPI" ? "UPI" : "CARD"));
+      const result = await checkoutPackage(packageId, selectedMethod.brand === "UPI" ? "UPI" : "CARD");
+      setOrder(result);
+      setPkg(result.package);
     } catch (err) {
       notify("Payment failed", err instanceof Error ? err.message : "Please try again.");
     } finally {
@@ -148,7 +150,8 @@ export function PaymentMethodsScreen() {
               <>
                 <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-muted">Order summary</Text>
                 <View className="mt-2 flex-row items-center justify-between">
-                  <Text className="text-base font-semibold text-text">{`${pkg.name} · ${formatDuration(pkg.durationMonths)}`}</Text>
+                  <Text className="text-base font-semibold text-text">{`${pkg.name} · ${formatDuration(pkg.durationMonths, pkg.durationDays)}`}</Text>
+                  {pkg.description ? <Text className="mt-1 text-sm text-muted">{pkg.description}</Text> : null}
                   <Text className="text-lg font-bold text-text">{formatPrice(pkg.price, pkg.currency)}</Text>
                 </View>
                 {pkg.discountPercent > 0 ? (
