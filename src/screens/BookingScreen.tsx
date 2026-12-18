@@ -113,6 +113,8 @@ export function BookingScreen() {
   const [bookedWindows, setBookedWindows] = useState<CoachBookedWindow[]>([]);
   const bookingKind = route.params?.bookingKind ?? "STANDARD";
   const isConsultation = bookingKind === "CONSULTATION";
+  const consultationUsesSms = isConsultation && route.params?.consultationVerification !== "ACCOUNT_PHONE";
+  const needsConsultationPhone = isConsultation && !consultationUsesSms && !route.params?.hasConsultationPhone;
   const durationMinutes = isConsultation ? 30 : 60;
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -226,7 +228,7 @@ export function BookingScreen() {
     setError(undefined);
 
     try {
-      if (isConsultation && !consultationToken) {
+      if (consultationUsesSms && !consultationToken) {
         setError("Verify your phone number first.");
         return;
       }
@@ -236,7 +238,8 @@ export function BookingScreen() {
         scheduledAt: scheduledAt.toISOString(),
         durationMinutes: isConsultation ? undefined : durationMinutes,
         bookingKind,
-        consultationToken: isConsultation ? consultationToken : undefined
+        consultationToken: consultationUsesSms ? consultationToken : undefined,
+        consultationPhone: needsConsultationPhone ? phone.trim() : undefined
       });
 
       // Best-effort: open a chat room with this coach so the user can
@@ -332,7 +335,7 @@ export function BookingScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshBooking} tintColor="#2563EB" colors={["#2563EB"]} />}
       >
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">{isConsultation ? "Book free consultation" : "Book Session"}</Text>
-        {isConsultation ? (
+        {consultationUsesSms ? (
           <View className="mb-5 rounded-[20px] bg-white p-4">
             <Text className="mb-3 text-sm text-muted">Verify your phone by SMS to book your one free consultation.</Text>
             {consultationToken ? <Text className="font-semibold text-emerald-700">Phone verified</Text> : (
@@ -353,6 +356,18 @@ export function BookingScreen() {
               </Pressable>
             ) : null}
             {error ? <Text className="mt-3 text-sm text-orange-600">{error}</Text> : null}
+          </View>
+        ) : isConsultation ? (
+          <View className="mb-5 rounded-[20px] bg-white p-4">
+            <Text className="text-sm text-muted">{needsConsultationPhone
+              ? "Add a phone number to your account to book your one free consultation."
+              : "This booking uses the phone number on your FitNerve account."}</Text>
+            {needsConsultationPhone ? (
+              <View className="mt-3">
+                <InputField label="Phone number" placeholder="+91 98765 43210" keyboardType="phone-pad"
+                  value={phone} onChangeText={setPhone} editable={!loading} maxLength={32} />
+              </View>
+            ) : null}
           </View>
         ) : <Text className="mb-6 text-sm text-muted">{bookingKind === "SESSION_CREDIT" ? "This booking uses one extra session credit." : "Choose a time with your coach."}</Text>}
 
@@ -435,7 +450,8 @@ export function BookingScreen() {
         </View>
 
         {error ? <Text className="mb-4 px-2 text-sm text-orange-500">{error}</Text> : null}
-        <PrimaryButton title="Confirm Booking" onPress={handleConfirm} loading={loading} disabled={isConsultation && !consultationToken} />
+        <PrimaryButton title="Confirm Booking" onPress={handleConfirm} loading={loading}
+          disabled={(consultationUsesSms && !consultationToken) || (needsConsultationPhone && phone.trim().length < 8)} />
       </ScrollView>
     </SafeAreaView>
   );

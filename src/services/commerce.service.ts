@@ -23,6 +23,8 @@ export type Checkout = Omit<Quote, "promoCode"> & {
 export type CommerceCatalog = {
   checkoutAvailable: boolean;
   consultationAvailable: boolean;
+  consultationVerification: "SMS" | "ACCOUNT_PHONE" | null;
+  hasConsultationPhone: boolean;
   packs: { size: PackSize; amountPaise: number }[];
   sessionCredits: number;
 };

@@ -31,6 +31,7 @@ export type CreateAppointmentPayload = {
   durationMinutes?: number;
   bookingKind?: "STANDARD" | "CONSULTATION" | "SESSION_CREDIT";
   consultationToken?: string;
+  consultationPhone?: string;
   notes?: string;
 };
 

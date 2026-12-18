@@ -23,7 +23,12 @@ export type RootStackParamList = {
   WorkoutDetails: { workoutId: string };
   CreateCustomWorkout: undefined;
   CustomWorkoutDetails: { customWorkoutId: string };
-  Booking: { coachId?: string; bookingKind?: "STANDARD" | "CONSULTATION" | "SESSION_CREDIT" } | undefined;
+  Booking: {
+    coachId?: string;
+    bookingKind?: "STANDARD" | "CONSULTATION" | "SESSION_CREDIT";
+    consultationVerification?: "SMS" | "ACCOUNT_PHONE";
+    hasConsultationPhone?: boolean;
+  } | undefined;
   GoogleCalendarPreview: undefined;
   Activity: undefined;
   ActivityFeed: undefined;

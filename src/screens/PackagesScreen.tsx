@@ -75,11 +75,14 @@ export function PackagesScreen() {
           </View>
         ) : null}
 
-        {commerce?.consultationAvailable ? (
+        {commerce?.consultationAvailable && commerce.consultationVerification ? (
           <View className="mb-5 gap-2 rounded-[24px] bg-white p-5">
             <Text className="text-lg font-bold text-text">Free consultation</Text>
-            <Text className="text-sm text-muted">One 30-minute consultation per verified phone number.</Text>
-            <PrimaryButton title="Book free consultation" onPress={() => navigation.navigate("Booking", { coachId, bookingKind: "CONSULTATION" })} />
+            <Text className="text-sm text-muted">One 30-minute consultation per phone number.</Text>
+            <PrimaryButton title="Book free consultation" onPress={() => navigation.navigate("Booking", {
+              coachId, bookingKind: "CONSULTATION", consultationVerification: commerce.consultationVerification ?? undefined,
+              hasConsultationPhone: commerce.hasConsultationPhone
+            })} />
           </View>
         ) : null}
 
