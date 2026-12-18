@@ -11,6 +11,7 @@ import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { completeAssignedCustomWorkout, deleteCustomWorkout, getCustomWorkoutById, type CustomWorkout, type CustomWorkoutExercise } from "@/services/workout.service";
 import { confirmAction, notify } from "@/utils/alerts";
 import { getWorkoutImage } from "@/utils/workoutImages";
+import { resolveMediaUrl } from "@/services/apiClient";
 import { getExerciseIcon } from "@/utils/exerciseIcons";
 import { clearWorkoutSession, readWorkoutSession, saveWorkoutSession } from "@/services/workoutSessionStorage";
 
@@ -151,6 +152,7 @@ export function CustomWorkoutDetailsScreen() {
   }
 
   const heroImage = getWorkoutImage(workout.categoryKey ?? "CUSTOM") ?? getWorkoutImage("CUSTOM")!;
+  const coverUrl = resolveMediaUrl(workout.imageUrl);
   const difficultyLabel = workout.difficulty ? titleCase(workout.difficulty) : undefined;
   const categoryLabel = workout.categoryKey ? workout.categoryKey.replace(/_/g, " ") : undefined;
 
@@ -163,7 +165,7 @@ export function CustomWorkoutDetailsScreen() {
           className="mx-5 mb-6 h-64 items-center justify-center overflow-hidden rounded-[34px] border border-slate-100 p-6 shadow-card shadow-slate-900/10"
           style={{ backgroundColor: workout.accentColor || heroImage.lightBg }}
         >
-          <Image source={workout.imageUrl ? { uri: workout.imageUrl } : heroImage.image} style={{ width: "85%", height: "85%" }} resizeMode={workout.imageUrl ? "cover" : "contain"} />
+          <Image source={coverUrl ? { uri: coverUrl } : heroImage.image} style={{ width: "85%", height: "85%" }} resizeMode={coverUrl ? "cover" : "contain"} />
           {difficultyLabel ? (
             <View className="absolute left-6 top-6 rounded-full bg-white/95 px-4 py-2 shadow-sm border border-slate-200/60">
               <Text className="text-sm font-bold uppercase tracking-[1.2px] text-primary">{difficultyLabel}</Text>
@@ -270,7 +272,7 @@ export function CustomWorkoutDetailsScreen() {
               <View className="mb-5 h-1.5 w-12 self-center rounded-full bg-slate-200" />
 
               {previewExercise.imageUrl ? (
-                <Image source={{ uri: previewExercise.imageUrl }} className="mb-5 h-40 w-full rounded-[24px]" resizeMode="cover" />
+                <Image source={{ uri: resolveMediaUrl(previewExercise.imageUrl) }} className="mb-5 h-40 w-full rounded-[24px]" resizeMode="cover" />
               ) : (() => {
                 const iconConfig = getExerciseIcon(previewExercise, workout.categoryKey);
 

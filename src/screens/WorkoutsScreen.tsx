@@ -139,7 +139,9 @@ export function WorkoutsScreen() {
                     accent={item.plan.accent}
                     category={item.plan.category}
                     imageUrl={item.plan.imageUrl}
-                    tag={`Personalised workout from ${item.assignedByName}`}
+                    tag={item.scheduledAt
+                      ? `${new Date(item.scheduledAt).toLocaleDateString()} · From ${item.assignedByName}`
+                      : `Personalised workout from ${item.assignedByName}`}
                     note={item.note}
                     onPress={() => navigation.navigate("WorkoutDetails", { workoutId: item.plan.id })}
                   />
@@ -176,6 +178,7 @@ export function WorkoutsScreen() {
                   difficulty={item.difficulty ?? "CUSTOM"}
                   accent="#2563EB"
                   category="CUSTOM"
+                  imageUrl={item.imageUrl}
                   tag={[
                     item.assignedBy ? `From ${item.assignedBy.fullName}` : undefined,
                     item.scheduleType === "DAILY" ? "Every day" : item.scheduleType === "WEEKLY" ? `Weekly · ${(item.scheduleDays ?? []).map((day) => day.slice(0, 3)).join(", ")}` : item.scheduledAt ? `Scheduled · ${new Date(item.scheduledAt).toLocaleDateString()}` : undefined

@@ -1,5 +1,5 @@
 import { authedRequest } from "./httpClient";
-import type { WorkoutCategoryKey, WorkoutDifficulty } from "./workout.service";
+import type { CustomWorkoutExerciseInput, WorkoutCategoryKey, WorkoutDifficulty } from "./workout.service";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T; meta?: PaginationMeta };
 type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
@@ -35,14 +35,16 @@ export async function assignWorkoutPlanToUser(userId: string, payload: AssignWor
 
 export type AssignCustomWorkoutPayload = {
   title: string;
-  description?: string;
-  durationMinutes?: number;
+  description?: string | null;
+  durationMinutes?: number | null;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
   difficulty?: WorkoutDifficulty;
   categoryKey?: WorkoutCategoryKey;
   scheduledAt?: string | null;
   scheduleType?: "ONCE" | "DAILY" | "WEEKLY";
   scheduleDays?: string[];
-  exercises?: Array<{ name: string; muscleGroup?: string; equipment?: string; sets?: number; reps?: number }>;
+  exercises?: CustomWorkoutExerciseInput[];
 };
 
 export async function assignCustomWorkoutToUser(userId: string, payload: AssignCustomWorkoutPayload) {
@@ -75,9 +77,48 @@ export async function updateCoachCustomAssignment(id: string, payload: Partial<A
   return response.data;
 }
 
-export async function copyCoachCustomAssignment(id: string, payload: { userId: string; scheduledAt?: string | null; scheduleType?: "ONCE" | "DAILY" | "WEEKLY"; scheduleDays?: string[] }) {
+export async function copyCoachCustomAssignment(id: string, payload: Partial<AssignCustomWorkoutPayload> & { userId: string }) {
   const response = await authedRequest<ApiEnvelope<CoachCustomAssignment>>({
     path: `/workout-assignments/custom/${id}/copy`,
+    method: "POST",
+    body: payload
+  });
+  return response.data;
+}
+
+export type WorkoutBundleEntry = {
+  kind: "PLAN" | "CUSTOM";
+  workoutId: string;
+  dayOffset: number;
+  timezoneOffset: number;
+  title: string;
+  note?: string;
+};
+
+export type WorkoutBundle = {
+  id: string;
+  title: string;
+  startDate: string;
+  entries: WorkoutBundleEntry[];
+  recipientCount: number;
+};
+
+export async function getWorkoutBundles(page: number) {
+  const response = await authedRequest<ApiEnvelope<WorkoutBundle[]>>({
+    path: `/workout-assignments/bundles?page=${page}&limit=15`
+  });
+  return { items: response.data, hasMore: !!response.meta && page < response.meta.totalPages };
+}
+
+export async function assignWorkoutBundle(payload: {
+  requestId: string;
+  title: string;
+  startDate: string;
+  recipientIds: string[];
+  entries: WorkoutBundleEntry[];
+}) {
+  const response = await authedRequest<ApiEnvelope<WorkoutBundle>>({
+    path: "/workout-assignments/bundles",
     method: "POST",
     body: payload
   });

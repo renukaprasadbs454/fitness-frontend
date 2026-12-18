@@ -178,6 +178,7 @@ export type CreateCustomWorkoutInput = {
   durationMinutes?: number;
   difficulty?: WorkoutDifficulty;
   categoryKey?: WorkoutCategoryKey;
+  imageUrl?: string | null;
   exercises?: CustomWorkoutExerciseInput[];
 };
 

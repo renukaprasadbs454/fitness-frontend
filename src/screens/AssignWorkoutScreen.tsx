@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -8,6 +8,8 @@ import { BackButton } from "@/components/BackButton";
 import { GoalChip } from "@/components/GoalChip";
 import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { WorkoutImageField } from "@/components/WorkoutImageField";
+import { WorkoutBundlePlanner } from "@/components/WorkoutBundlePlanner";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { assignCustomWorkoutToUser, assignWorkoutPlanToUser, copyCoachCustomAssignment, getMyCoachAssignments, searchUsersToAssign, updateCoachCustomAssignment, type CoachCustomAssignment, type UserLite } from "@/services/workoutAssignment.service";
@@ -26,14 +28,15 @@ const DIFFICULTY_OPTIONS: WorkoutDifficulty[] = ["BEGINNER", "INTERMEDIATE", "AD
 const WEEKDAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 const RECURRENCE_OPTIONS = ["ONCE", "DAILY", "WEEKLY"] as const;
 
-type ExerciseRow = { name: string; muscleGroup: string; sets: string; reps: string };
+type ExerciseRow = { name: string; muscleGroup: string; sets: string; reps: string; imageUrl: string; equipment?: string; videoUrl?: string | null };
 
 function emptyRow(): ExerciseRow {
-  return { name: "", muscleGroup: "", sets: "", reps: "" };
+  return { name: "", muscleGroup: "", sets: "", reps: "", imageUrl: "" };
 }
 
 export function AssignWorkoutScreen() {
   const navigation = useNavigation<Nav>();
+  const formScroll = useRef<ScrollView>(null);
 
   // Recipient picker
   const [recipientSearch, setRecipientSearch] = useState("");
@@ -43,6 +46,7 @@ export function AssignWorkoutScreen() {
 
   // Mode
   const [mode, setMode] = useState<"CATALOG" | "CUSTOM">("CATALOG");
+  const [bundleMode, setBundleMode] = useState(false);
 
   // Catalog mode
   const [catalog, setCatalog] = useState<WorkoutPlan[]>([]);
@@ -54,6 +58,9 @@ export function AssignWorkoutScreen() {
   // Custom mode
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [uploads, setUploads] = useState(0);
+  const onUploading = (change: number) => setUploads((count) => count + change);
   const [durationMinutes, setDurationMinutes] = useState("");
   const [difficulty, setDifficulty] = useState<WorkoutDifficulty>("BEGINNER");
   const [categoryKey, setCategoryKey] = useState<WorkoutCategoryKey>("GENERAL_FITNESS");
@@ -63,6 +70,7 @@ export function AssignWorkoutScreen() {
   const [scheduleDays, setScheduleDays] = useState<string[]>([]);
   const [editingCustomId, setEditingCustomId] = useState<string>();
   const [copyingCustomId, setCopyingCustomId] = useState<string>();
+  const [reassigningCustom, setReassigningCustom] = useState(false);
 
   const [formError, setFormError] = useState<string>();
   const [successMessage, setSuccessMessage] = useState<string>();
@@ -117,12 +125,14 @@ export function AssignWorkoutScreen() {
     setNote("");
     setTitle("");
     setDescription("");
+    setImageUrl("");
     setDurationMinutes("");
     setDifficulty("BEGINNER");
     setCategoryKey("GENERAL_FITNESS");
     setExercises([emptyRow()]);
     setEditingCustomId(undefined);
     setCopyingCustomId(undefined);
+    setReassigningCustom(false);
     setScheduleType("ONCE");
     setScheduleDays([]);
   };
@@ -135,23 +145,32 @@ export function AssignWorkoutScreen() {
     setMode("CUSTOM");
     setTitle(item.title);
     setDescription(item.description ?? "");
+    setImageUrl(item.imageUrl ?? "");
     setDurationMinutes(item.durationMinutes ? String(item.durationMinutes) : "");
     setDifficulty(item.difficulty ?? "BEGINNER");
     setCategoryKey(item.categoryKey ?? "GENERAL_FITNESS");
-    setExercises(item.exercises.map((row) => ({ name: row.name, muscleGroup: row.muscleGroup ?? "", sets: row.sets ? String(row.sets) : "", reps: row.reps ? String(row.reps) : "" })));
+    setExercises(item.exercises.length ? item.exercises.map((row) => ({
+      name: row.name, muscleGroup: row.muscleGroup ?? "", sets: row.sets ? String(row.sets) : "",
+      reps: row.reps ? String(row.reps) : "", imageUrl: row.imageUrl ?? "",
+      equipment: row.equipment ?? undefined, videoUrl: row.videoUrl
+    })) : [emptyRow()]);
     setScheduleType(item.scheduleType ?? "ONCE");
     setScheduleDays(item.scheduleDays ?? []);
     if (item.scheduledAt) setScheduledDate(new Date(item.scheduledAt));
     setEditingCustomId(item.id);
     setCopyingCustomId(undefined);
+    setReassigningCustom(false);
     setSuccessMessage(undefined);
     setFormError(undefined);
+    formScroll.current?.scrollTo({ y: 0 });
   };
 
-  const copyCustom = (item: CoachCustomAssignment) => {
+  const copyCustom = (item: CoachCustomAssignment, reassign: boolean) => {
     editCustom(item);
     setEditingCustomId(undefined);
     setCopyingCustomId(item.id);
+    setReassigningCustom(reassign);
+    if (!reassign) setSelectedRecipient(null);
     setSuccessMessage("Choose the client and schedule for this copy. You can edit it before assigning.");
   };
 
@@ -189,7 +208,7 @@ export function AssignWorkoutScreen() {
     }
 
     const validExercises = exercises.filter((row) => row.name.trim());
-    if (validExercises.length === 0) {
+    if (validExercises.length === 0 && !copyingCustomId) {
       setFormError("Add at least one exercise.");
       return;
     }
@@ -199,6 +218,9 @@ export function AssignWorkoutScreen() {
       const exercisePayload: CustomWorkoutExerciseInput[] = validExercises.map((row) => ({
         name: row.name.trim(),
         muscleGroup: row.muscleGroup.trim() || undefined,
+        imageUrl: row.imageUrl.trim() || null,
+        equipment: row.equipment,
+        videoUrl: row.videoUrl,
         sets: row.sets.trim() ? Number(row.sets) : undefined,
         reps: row.reps.trim() ? Number(row.reps) : undefined
       }));
@@ -209,10 +231,11 @@ export function AssignWorkoutScreen() {
         durationMinutes: durationMinutes.trim() ? Number(durationMinutes) : undefined,
         difficulty,
         categoryKey,
+        imageUrl: imageUrl.trim() || null,
         scheduledAt: assignmentDate,
         scheduleType,
         scheduleDays: scheduleType === "WEEKLY" ? scheduleDays : [],
-        exercises: exercisePayload
+        exercises: exercisePayload.length ? exercisePayload : undefined
       };
       if (scheduleType === "WEEKLY" && scheduleDays.length === 0) {
         setFormError("Choose at least one weekday for a weekly workout.");
@@ -224,10 +247,10 @@ export function AssignWorkoutScreen() {
         setSuccessMessage(`Updated for ${selectedRecipient.fullName}.`);
       } else if (copyingCustomId) {
         await copyCoachCustomAssignment(copyingCustomId, {
-          userId: selectedRecipient.id,
-          scheduledAt: assignmentDate,
-          scheduleType,
-          scheduleDays: scheduleType === "WEEKLY" ? scheduleDays : []
+          ...payload,
+          description: description.trim() || null,
+          durationMinutes: durationMinutes.trim() ? Number(durationMinutes) : null,
+          userId: selectedRecipient.id
         });
         setSuccessMessage(`Copied and assigned to ${selectedRecipient.fullName}.`);
       } else {
@@ -243,12 +266,22 @@ export function AssignWorkoutScreen() {
     }
   };
 
+  if (bundleMode) {
+    return (
+      <SafeAreaView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} edges={["top", "left", "right"]}>
+        <WorkoutBundlePlanner customWorkouts={existingCustomAssignments} onClose={() => setBundleMode(false)} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
-      <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-5 pt-2">
+      <ScrollView ref={formScroll} className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-5 pt-2" keyboardShouldPersistTaps="handled">
         <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Assign Workout</Text>
-        <Text className="mb-6 text-sm leading-6 text-muted">Pick someone, then send them a workout from the library or build one for them.</Text>
+        <View className="mb-5 mt-2">
+          <GoalChip label="Plan a workout bundle" selected={false} onPress={() => setBundleMode(true)} />
+        </View>
 
         <View className="rounded-[32px] bg-white p-5 shadow-soft shadow-slate-900/5">
           <Text className="mb-3 text-[22px] font-bold tracking-tight text-slate-950">Send To</Text>
@@ -309,6 +342,7 @@ export function AssignWorkoutScreen() {
           ) : (
             <View className="mt-3">
               <InputField label="Title" placeholder="e.g. Push Day" value={title} onChangeText={setTitle} />
+              <WorkoutImageField label="Workout image" value={imageUrl} onChange={setImageUrl} onUploading={onUploading} disabled={isSaving} />
               <InputField label="Description" placeholder="Optional notes" value={description} onChangeText={setDescription} multiline />
               <InputField label="Duration (minutes)" placeholder="e.g. 45" value={durationMinutes} onChangeText={setDurationMinutes} keyboardType="numeric" />
 
@@ -338,7 +372,7 @@ export function AssignWorkoutScreen() {
                 <View key={index} className="mb-4 rounded-[24px] border border-border p-4">
                   <View className="mb-2 flex-row items-center justify-between">
                     <Text className="text-sm font-semibold uppercase tracking-[1.2px] text-slate-500">Exercise {index + 1}</Text>
-                    {exercises.length > 1 ? (
+                    {exercises.length > 1 && uploads === 0 ? (
                       <Pressable onPress={() => removeRow(index)} hitSlop={8}>
                         <MaterialCommunityIcons name="trash-can-outline" size={18} color="#F97316" />
                       </Pressable>
@@ -346,6 +380,7 @@ export function AssignWorkoutScreen() {
                   </View>
                   <InputField label="Name" placeholder="e.g. Bench Press" value={row.name} onChangeText={(text) => updateRow(index, { name: text })} />
                   <InputField label="Muscle Group" placeholder="e.g. Chest" value={row.muscleGroup} onChangeText={(text) => updateRow(index, { muscleGroup: text })} />
+                  <WorkoutImageField label="Exercise image" value={row.imageUrl} onChange={(value) => updateRow(index, { imageUrl: value })} onUploading={onUploading} disabled={isSaving} />
                   <View className="flex-row gap-3">
                     <View className="flex-1">
                       <InputField label="Sets" placeholder="3" value={row.sets} onChangeText={(text) => updateRow(index, { sets: text })} keyboardType="numeric" />
@@ -393,8 +428,9 @@ export function AssignWorkoutScreen() {
             <Text className="font-bold text-text">{item.title}</Text>
             <Text className="mt-1 text-sm text-muted">For {item.user.fullName} · {item.scheduleType === "WEEKLY" ? `Weekly: ${(item.scheduleDays ?? []).map((day) => day.slice(0, 3)).join(", ")}` : item.scheduleType === "DAILY" ? "Every day" : item.scheduledAt ? new Date(item.scheduledAt).toLocaleDateString() : "Unscheduled"}</Text>
             <View className="mt-3 flex-row gap-2">
-              <Pressable onPress={() => editCustom(item)} className="rounded-xl bg-slate-100 px-4 py-2"><Text className="font-semibold text-primary">Edit</Text></Pressable>
-              <Pressable onPress={() => copyCustom(item)} className="rounded-xl bg-primary/10 px-4 py-2"><Text className="font-semibold text-primary">Copy / Reassign</Text></Pressable>
+              <Pressable disabled={uploads > 0 || isSaving} onPress={() => editCustom(item)} className="rounded-xl bg-slate-100 px-4 py-2"><Text className="font-semibold text-primary">Edit</Text></Pressable>
+              <Pressable disabled={uploads > 0 || isSaving} onPress={() => copyCustom(item, false)} className="rounded-xl bg-primary/10 px-4 py-2"><Text className="font-semibold text-primary">Copy</Text></Pressable>
+              <Pressable disabled={uploads > 0 || isSaving} onPress={() => copyCustom(item, true)} className="rounded-xl bg-primary/10 px-4 py-2"><Text className="font-semibold text-primary">Reassign</Text></Pressable>
             </View>
           </View>)}
         </View> : null}
@@ -404,7 +440,7 @@ export function AssignWorkoutScreen() {
           <MaterialCommunityIcons name="plus" size={18} color="#2563EB" />
           <Text className="ml-2 font-semibold text-primary">Add exercise</Text>
         </Pressable> : null}
-        <PrimaryButton title={editingCustomId ? "Save workout changes" : "Assign Workout"} onPress={handleAssign} loading={isSaving} />
+        <PrimaryButton title={editingCustomId ? "Save workout changes" : reassigningCustom ? "Reassign" : "Assign Workout"} onPress={handleAssign} loading={isSaving} disabled={uploads > 0} />
       </View>
     </SafeAreaView>
   );
