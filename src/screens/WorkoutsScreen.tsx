@@ -26,6 +26,25 @@ type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<RootStackParamList>
 >;
 
+const ASSIGNED_PREVIEW = 3;
+
+function startOfToday() {
+  return new Date().setHours(0, 0, 0, 0);
+}
+
+function dayLabel(iso: string) {
+  const date = new Date(iso);
+  return new Date(date).setHours(0, 0, 0, 0) === startOfToday() ? "Today"
+    : date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** Today's and coming workouts first, soonest on top, then undated ones, then past days. */
+function byScheduledDay(a: AssignedWorkoutPlan, b: AssignedWorkoutPlan) {
+  const group = ({ scheduledAt }: AssignedWorkoutPlan) => !scheduledAt ? 1 : new Date(scheduledAt).getTime() >= startOfToday() ? 0 : 2;
+  const time = ({ scheduledAt }: AssignedWorkoutPlan) => scheduledAt ? new Date(scheduledAt).getTime() : 0;
+  return group(a) - group(b) || (group(a) === 2 ? time(b) - time(a) : time(a) - time(b));
+}
+
 export function WorkoutsScreen() {
   const navigation = useNavigation<Nav>();
   const [workouts, setWorkouts] = useState<WorkoutPlan[]>([]);
@@ -33,6 +52,7 @@ export function WorkoutsScreen() {
   const [assignedWorkouts, setAssignedWorkouts] = useState<AssignedWorkoutPlan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showAllAssigned, setShowAllAssigned] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<AssignedWorkoutPlan | null>(null);
   const [editNote, setEditNote] = useState("");
   const [isSavingNote, setIsSavingNote] = useState(false);
@@ -76,6 +96,9 @@ export function WorkoutsScreen() {
       "Remove"
     );
   };
+
+  const orderedAssigned = [...assignedWorkouts].sort(byScheduledDay);
+  const visibleAssigned = showAllAssigned ? orderedAssigned : orderedAssigned.slice(0, ASSIGNED_PREVIEW);
 
   const openEditAssigned = (item: AssignedWorkoutPlan) => {
     setEditingAssignment(item);
@@ -129,7 +152,7 @@ export function WorkoutsScreen() {
           {assignedWorkouts.length > 0 ? (
             <>
               <Text className="mb-4 text-xl font-bold tracking-tight text-text">Assigned to You</Text>
-              {assignedWorkouts.map((item) => (
+              {visibleAssigned.map((item) => (
                 <View key={item.id} className="relative">
                   <WorkoutCard
                     title={item.plan.title}
@@ -140,7 +163,7 @@ export function WorkoutsScreen() {
                     category={item.plan.category}
                     imageUrl={item.plan.imageUrl}
                     tag={item.scheduledAt
-                      ? `${new Date(item.scheduledAt).toLocaleDateString()} · From ${item.assignedByName}`
+                      ? `${dayLabel(item.scheduledAt)} · From ${item.assignedByName}`
                       : `Personalised workout from ${item.assignedByName}`}
                     note={item.note}
                     onPress={() => navigation.navigate("WorkoutDetails", { workoutId: item.plan.id })}
@@ -163,6 +186,11 @@ export function WorkoutsScreen() {
                   </View>
                 </View>
               ))}
+              {assignedWorkouts.length > ASSIGNED_PREVIEW ? (
+                <Pressable accessibilityRole="button" onPress={() => setShowAllAssigned(!showAllAssigned)} className="mb-6 items-center rounded-2xl bg-primary/10 p-3">
+                  <Text className="font-semibold text-primary">{showAllAssigned ? "Show fewer" : `Show all ${assignedWorkouts.length} assigned workouts`}</Text>
+                </Pressable>
+              ) : null}
             </>
           ) : null}
 

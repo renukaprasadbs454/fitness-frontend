@@ -56,7 +56,7 @@ export function PackagesScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={["left", "right"]}>
       <BackButton />
       <ScrollView className={`flex-1 bg-background ${WEB_CONTAINED_2XL}`} contentContainerClassName="px-5 pb-8 pt-2">
-        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">Choose your plan</Text>
+        <Text className="mb-1 text-3xl font-bold tracking-tight text-text">{membership?.status === "ACTIVE" ? "Your plan" : "Choose your plan"}</Text>
         {membership ? (
           <Text className="mb-5 text-sm leading-6 text-muted">
             {membership.status === "ACTIVE"
@@ -73,17 +73,6 @@ export function PackagesScreen() {
             <Pressable onPress={load} className="mt-3">
               <Text className="text-sm font-semibold text-primary">Try again</Text>
             </Pressable>
-          </View>
-        ) : null}
-
-        {commerce?.consultationAvailable && commerce.consultationVerification ? (
-          <View className="mb-5 gap-2 rounded-[24px] bg-white p-5">
-            <Text className="text-lg font-bold text-text">Free consultation</Text>
-            <Text className="text-sm text-muted">One 30-minute consultation per phone number.</Text>
-            <PrimaryButton title="Book free consultation" onPress={() => navigation.navigate("Booking", {
-              coachId, bookingKind: "CONSULTATION", consultationVerification: commerce.consultationVerification ?? undefined,
-              hasConsultationPhone: commerce.hasConsultationPhone
-            })} />
           </View>
         ) : null}
 
@@ -112,6 +101,19 @@ export function PackagesScreen() {
             ) : null}
           </View>
         ) : null}
+
+        {commerce?.consultationAvailable && commerce.consultationVerification ? (
+          <View className="mb-5 gap-2 rounded-[24px] bg-white p-5">
+            <Text className="text-lg font-bold text-text">Free consultation</Text>
+            <Text className="text-sm text-muted">One 30-minute consultation per phone number.</Text>
+            <PrimaryButton title="Book free consultation" onPress={() => navigation.navigate("Booking", {
+              coachId, bookingKind: "CONSULTATION", consultationVerification: commerce.consultationVerification ?? undefined,
+              hasConsultationPhone: commerce.hasConsultationPhone
+            })} />
+          </View>
+        ) : null}
+
+        {packages.length && membership?.status === "ACTIVE" ? <Text className="mb-5 text-lg font-bold text-text">Renew or change your plan</Text> : null}
 
         {packages.map((pkg) => (
           <PackageCard key={pkg.id} pkg={pkg} selected={pkg.id === selectedId} onPress={() => setSelectedId(pkg.id)} />
@@ -166,7 +168,7 @@ function PackageCard({ pkg, selected, onPress }: CardProps) {
         {pkg.originalPrice > pkg.price ? (
           <Text className="mr-2 text-sm text-slate-400 line-through">{formatPrice(pkg.originalPrice, pkg.currency)}</Text>
         ) : null}
-        {pkg.durationDays ? null : <Text className="mr-2 text-sm font-semibold text-slate-700">{`${formatPrice(pkg.price, pkg.currency)} total`}</Text>}
+        {pkg.durationDays || pkg.durationMonths === 1 ? null : <Text className="mr-2 text-sm font-semibold text-slate-700">{`${formatPrice(pkg.price, pkg.currency)} total`}</Text>}
         {pkg.discountPercent > 0 ? (
           <View className="rounded-full bg-emerald-50 px-2 py-0.5">
             <Text className="text-xs font-bold text-emerald-600">{`${pkg.discountPercent}% OFF`}</Text>

@@ -17,6 +17,7 @@ import { getUpcoming, type UpcomingCalendarItem } from "@/services/calendar.serv
 import { getRecommendedWorkouts, type WorkoutPlan } from "@/services/workout.service";
 import { syncHealthConnectStepSummary } from "@/services/healthConnect.service";
 import { getAppointments, type Appointment } from "@/services/appointment.service";
+import { formatSessions, getMembership, type MembershipStatus } from "@/services/package.service";
 import { getUnreadNotificationCount } from "@/services/notification.service";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
@@ -33,6 +34,14 @@ function greeting(date = new Date()) {
   if (hour >= 5 && hour < 12) return "Good Morning";
   if (hour >= 12 && hour < 17) return "Good Afternoon";
   return "Good Evening";
+}
+
+function membershipSummary(membership: MembershipStatus | null) {
+  if (!membership) return "Choose a plan with 1:1 coaching";
+  if (membership.status !== "ACTIVE") return `Your ${membership.package.name} plan has ended. Renew it`;
+  const { sessionsLeft } = membership;
+  return `${membership.package.name}${membership.source === "TRIAL" ? " trial" : ""} · ${sessionsLeft == null
+    ? `until ${new Date(membership.endsAt).toLocaleDateString()}` : `${formatSessions(sessionsLeft)} left`}`;
 }
 
 function formatSessionTime(iso: string) {
@@ -119,6 +128,7 @@ function CoachDashboard({ navigation }: { navigation: Nav }) {
 
   const quickActions = [
     { title: "Coach Profile", subtitle: "Bio, specialties & availability", icon: "account-heart", action: () => navigation.navigate("CoachProfile"), bg: "bg-sky-50", color: "#0EA5E9" },
+    { title: "Assign Workouts", subtitle: "Single or full weeks", icon: "dumbbell", action: () => navigation.navigate("AssignWorkout"), bg: "bg-blue-50", color: "#2563EB" },
     { title: "Messages", subtitle: "Reply to clients", icon: "chat-processing", action: () => navigation.navigate("Chat"), bg: "bg-violet-50", color: "#7C3AED" },
     { title: "Schedule", subtitle: "Set up client sessions", icon: "calendar-plus", action: () => navigation.navigate("ScheduleSession"), bg: "bg-emerald-50", color: "#059669" },
     { title: "Learn", subtitle: "Blogs & tips", icon: "book-open-variant", action: () => navigation.navigate("Content"), bg: "bg-amber-50", color: "#D97706" }
@@ -184,6 +194,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [report, setReport] = useState<ActivityReport>();
+  const [membership, setMembership] = useState<MembershipStatus | null>(null);
   const [latestBmi, setLatestBmi] = useState<BmiLog>();
   const [upcoming, setUpcoming] = useState<UpcomingCalendarItem>();
   const [recommendedPlan, setRecommendedPlan] = useState<WorkoutPlan>();
@@ -227,6 +238,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
       getUpcoming()
         .then((items) => setUpcoming(items.find((item) => item.type === "APPOINTMENT") ?? items[0]))
         .catch(() => undefined);
+      getMembership().then(setMembership).catch(() => undefined);
       getRecommendedWorkouts().then((data) => setRecommendedPlan(data.plans[0])).catch(() => undefined);
     }, [loadTodaySteps])
   );
@@ -289,7 +301,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
       >
         <View className="flex-1 pr-3">
           <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-primary">Membership</Text>
-          <Text className="mt-1 text-base font-semibold text-text">Save up to 58% on longer plans</Text>
+          <Text className="mt-1 text-base font-semibold text-text">{membershipSummary(membership)}</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={22} color="#2563EB" />
       </Pressable>

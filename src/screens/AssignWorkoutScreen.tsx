@@ -12,7 +12,7 @@ import { WorkoutImageField } from "@/components/WorkoutImageField";
 import { WorkoutBundlePlanner } from "@/components/WorkoutBundlePlanner";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
-import { assignCustomWorkoutToUser, assignWorkoutPlanToUser, copyCoachCustomAssignment, getMyCoachAssignments, searchUsersToAssign, updateCoachCustomAssignment, type CoachCustomAssignment, type UserLite } from "@/services/workoutAssignment.service";
+import { assignCustomWorkoutToUser, assignWorkoutPlanToUser, copyCoachCustomAssignment, getMyCoachAssignments, searchUsersToAssign, updateCoachCustomAssignment, type CoachCustomAssignment, type CoachPlanAssignment, type UserLite } from "@/services/workoutAssignment.service";
 import {
   getWorkouts,
   type CustomWorkoutExerciseInput,
@@ -70,7 +70,8 @@ export function AssignWorkoutScreen() {
   const [scheduleDays, setScheduleDays] = useState<string[]>([]);
   const [editingCustomId, setEditingCustomId] = useState<string>();
   const [copyingCustomId, setCopyingCustomId] = useState<string>();
-  const [reassigningCustom, setReassigningCustom] = useState(false);
+  const [planAssignments, setPlanAssignments] = useState<CoachPlanAssignment[]>([]);
+  const [reassigning, setReassigning] = useState(false);
 
   const [formError, setFormError] = useState<string>();
   const [successMessage, setSuccessMessage] = useState<string>();
@@ -84,6 +85,7 @@ export function AssignWorkoutScreen() {
           if (!cancelled) {
             setCatalog(items);
             setExistingCustomAssignments(assignments.customAssignments);
+            setPlanAssignments(assignments.planAssignments);
           }
         })
         .catch(() => undefined)
@@ -132,7 +134,7 @@ export function AssignWorkoutScreen() {
     setExercises([emptyRow()]);
     setEditingCustomId(undefined);
     setCopyingCustomId(undefined);
-    setReassigningCustom(false);
+    setReassigning(false);
     setScheduleType("ONCE");
     setScheduleDays([]);
   };
@@ -159,9 +161,21 @@ export function AssignWorkoutScreen() {
     if (item.scheduledAt) setScheduledDate(new Date(item.scheduledAt));
     setEditingCustomId(item.id);
     setCopyingCustomId(undefined);
-    setReassigningCustom(false);
+    setReassigning(false);
     setSuccessMessage(undefined);
     setFormError(undefined);
+    formScroll.current?.scrollTo({ y: 0 });
+  };
+
+  const reusePlan = (item: CoachPlanAssignment, reassign: boolean) => {
+    resetForm();
+    setMode("CATALOG");
+    setSelectedPlanId(item.plan.id);
+    setNote(item.note ?? "");
+    setReassigning(reassign);
+    if (reassign) setSelectedRecipient({ ...item.user, username: item.user.email.split("@")[0], role: "USER" });
+    setFormError(undefined);
+    setSuccessMessage("Choose the client and date for this copy. You can edit it before assigning.");
     formScroll.current?.scrollTo({ y: 0 });
   };
 
@@ -169,9 +183,16 @@ export function AssignWorkoutScreen() {
     editCustom(item);
     setEditingCustomId(undefined);
     setCopyingCustomId(item.id);
-    setReassigningCustom(reassign);
+    setReassigning(reassign);
     if (!reassign) setSelectedRecipient(null);
     setSuccessMessage("Choose the client and schedule for this copy. You can edit it before assigning.");
+  };
+
+  const refreshAssignments = () => {
+    getMyCoachAssignments().then((assignments) => {
+      setExistingCustomAssignments(assignments.customAssignments);
+      setPlanAssignments(assignments.planAssignments);
+    }).catch(() => undefined);
   };
 
   const handleAssign = async () => {
@@ -193,6 +214,7 @@ export function AssignWorkoutScreen() {
       try {
         await assignWorkoutPlanToUser(selectedRecipient.id, { planId: selectedPlanId, note: note.trim() || undefined, scheduledAt: assignmentDate });
         setSuccessMessage(`Sent to ${selectedRecipient.fullName}.`);
+        refreshAssignments();
         resetForm();
       } catch {
         setFormError("Unable to assign this workout. Please try again.");
@@ -257,7 +279,7 @@ export function AssignWorkoutScreen() {
         await assignCustomWorkoutToUser(selectedRecipient.id, payload);
         setSuccessMessage(`Sent to ${selectedRecipient.fullName}.`);
       }
-      getMyCoachAssignments().then((assignments) => setExistingCustomAssignments(assignments.customAssignments)).catch(() => undefined);
+      refreshAssignments();
       resetForm();
     } catch {
       setFormError("Unable to assign this workout. Please try again.");
@@ -434,13 +456,25 @@ export function AssignWorkoutScreen() {
             </View>
           </View>)}
         </View> : null}
+
+        {planAssignments.length > 0 ? <View className="mt-6 rounded-[28px] bg-white p-5">
+          <Text className="mb-3 text-xl font-bold text-slate-950">Library workouts you assigned</Text>
+          {planAssignments.map((item) => <View key={item.id} className="mb-3 rounded-[20px] border border-border p-4">
+            <Text className="font-bold text-text">{item.plan.title}</Text>
+            <Text className="mt-1 text-sm text-muted">For {item.user.fullName}{item.scheduledAt ? ` · ${new Date(item.scheduledAt).toLocaleDateString()}` : ""}{item.note ? ` · ${item.note}` : ""}</Text>
+            <View className="mt-3 flex-row gap-2">
+              <Pressable disabled={isSaving} onPress={() => reusePlan(item, false)} className="rounded-xl bg-primary/10 px-4 py-2"><Text className="font-semibold text-primary">Copy</Text></Pressable>
+              <Pressable disabled={isSaving} onPress={() => reusePlan(item, true)} className="rounded-xl bg-primary/10 px-4 py-2"><Text className="font-semibold text-primary">Reassign</Text></Pressable>
+            </View>
+          </View>)}
+        </View> : null}
       </ScrollView>
       <View className="border-t border-border bg-white px-5 pb-3 pt-3">
         {mode === "CUSTOM" ? <Pressable onPress={addRow} className="mb-2 flex-row items-center justify-center rounded-2xl border border-primary/30 bg-primary/5 py-3">
           <MaterialCommunityIcons name="plus" size={18} color="#2563EB" />
           <Text className="ml-2 font-semibold text-primary">Add exercise</Text>
         </Pressable> : null}
-        <PrimaryButton title={editingCustomId ? "Save workout changes" : reassigningCustom ? "Reassign" : "Assign Workout"} onPress={handleAssign} loading={isSaving} disabled={uploads > 0} />
+        <PrimaryButton title={editingCustomId ? "Save workout changes" : reassigning ? "Reassign" : "Assign Workout"} onPress={handleAssign} loading={isSaving} disabled={uploads > 0} />
       </View>
     </SafeAreaView>
   );

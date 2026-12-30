@@ -10,6 +10,11 @@ export type Quote = {
   amountPaise: number;
   basePaise: number;
   discountPaise: number;
+  durationMonths?: number;
+  durationDays?: number | null;
+  /** 1:1 sessions in the plan; null means no limit. */
+  sessionCount?: number | null;
+  packSize?: PackSize;
   promoCode: string | null;
 };
 export type Checkout = Omit<Quote, "promoCode"> & {

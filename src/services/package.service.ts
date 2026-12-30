@@ -48,7 +48,8 @@ export function requiresMembership(error: unknown) {
 
 export function formatPrice(amount: number, currency = "INR") {
   const symbol = currency === "INR" ? "₹" : `${currency} `;
-  return `${symbol}${amount.toLocaleString("en-IN")}`;
+  const minimumFractionDigits = Number.isInteger(amount) ? 0 : 2;
+  return `${symbol}${amount.toLocaleString("en-IN", { minimumFractionDigits, maximumFractionDigits: 2 })}`;
 }
 
 export function formatSessions(count: number) {

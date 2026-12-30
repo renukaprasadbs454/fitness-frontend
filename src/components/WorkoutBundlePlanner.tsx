@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { GoalChip } from "@/components/GoalChip";
 import { InputField } from "@/components/InputField";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -13,6 +13,8 @@ import {
 type Props = { customWorkouts: CoachCustomAssignment[]; onClose: () => void };
 type WorkoutChoice = Pick<WorkoutBundleEntry, "kind" | "workoutId" | "title">;
 const WEEK_LENGTH = 7;
+const MAX_WEEKS = 12;
+const MAX_ENTRIES = 84;
 
 function dateAtOffset(date: string, dayOffset: number) {
   const result = new Date(`${date}T12:00:00`);
@@ -38,7 +40,9 @@ function entryKey(entry: Pick<WorkoutBundleEntry, "kind" | "workoutId" | "dayOff
 export function WorkoutBundlePlanner({ customWorkouts, onClose }: Props) {
   const [title, setTitle] = useState("");
   const [startDate, setStartDate] = useState(today);
-  const [dayOffset, setDayOffset] = useState(0);
+  const [week, setWeek] = useState(0);
+  // Days of the open week (0 to 6) that a tapped workout is added to.
+  const [days, setDays] = useState<number[]>([0]);
   const [weeks, setWeeks] = useState(1);
   const [entries, setEntries] = useState<WorkoutBundleEntry[]>([]);
   const [catalog, setCatalog] = useState<WorkoutChoice[]>([]);
@@ -54,6 +58,7 @@ export function WorkoutBundlePlanner({ customWorkouts, onClose }: Props) {
   const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [planMessage, setPlanMessage] = useState("");
   const [loadError, setLoadError] = useState("");
   const request = useRef<{ content: string; id: string } | null>(null);
   const submitting = useRef(false);
@@ -93,21 +98,49 @@ export function WorkoutBundlePlanner({ customWorkouts, onClose }: Props) {
     return () => { active = false; clearTimeout(timer); };
   }, [clientSearch]);
 
-  const week = Math.floor(dayOffset / WEEK_LENGTH);
+  const dayLabel = (offset: number) => isDate(startDate)
+    ? dateAtOffset(startDate, offset).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }) : `Day ${offset + 1}`;
+  const weekEntries = entries.filter((entry) => Math.floor(entry.dayOffset / WEEK_LENGTH) === week)
+    .sort((a, b) => a.dayOffset - b.dayOffset);
   const choices: WorkoutChoice[] = [
     ...catalog,
     ...customWorkouts.map(({ id, title: name }): WorkoutChoice => ({ kind: "CUSTOM", workoutId: id, title: name }))
   ];
   const visibleChoices = choices.filter((choice) =>
     choice.title.toLowerCase().includes(workoutSearch.trim().toLowerCase())
-    && !entries.some((entry) => entryKey(entry) === entryKey({ ...choice, dayOffset }))
   ).slice(0, 12);
+
+  function addEntries(added: WorkoutBundleEntry[], duplicateMessage: string) {
+    const planned = new Set(entries.map(entryKey));
+    const fresh = added.filter((entry) => !planned.has(entryKey(entry)));
+    const problem = !fresh.length ? duplicateMessage
+      : entries.length + fresh.length > MAX_ENTRIES ? `A bundle can contain up to ${MAX_ENTRIES} workouts.` : "";
+    setPlanMessage(problem);
+    if (problem) return false;
+    setEntries([...entries, ...fresh]);
+    return true;
+  }
+
+  function addWorkout(choice: WorkoutChoice) {
+    if (!days.length) return setPlanMessage("Choose at least one day first.");
+    addEntries(days.map((day) => ({ ...choice, dayOffset: week * WEEK_LENGTH + day, timezoneOffset: 0 })),
+      "That workout is already planned for these days.");
+  }
+
+  function copyWeek() {
+    const copied = weekEntries.map((entry) => ({ ...entry, dayOffset: entry.dayOffset + WEEK_LENGTH }));
+    if (!addEntries(copied, "The next week already has these workouts.")) return;
+    setWeek(week + 1);
+    setWeeks(Math.max(weeks, week + 2));
+  }
 
   function loadDraft(bundle: WorkoutBundle, reassign: boolean) {
     setTitle(reassign ? bundle.title : `Copy of ${bundle.title}`.slice(0, 120));
     setStartDate(today());
     setWeeks(1 + Math.floor(Math.max(...bundle.entries.map((entry) => entry.dayOffset)) / WEEK_LENGTH));
-    setDayOffset(0);
+    setWeek(0);
+    setDays([0]);
+    setPlanMessage("");
     setEntries(bundle.entries);
     setRecipients([]);
     setClientSearch("");
@@ -163,7 +196,9 @@ export function WorkoutBundlePlanner({ customWorkouts, onClose }: Props) {
       setReviewing(false);
       setReassigning(false);
       setTitle("");
-      setDayOffset(0);
+      setWeek(0);
+      setDays([0]);
+      setPlanMessage("");
       setWeeks(1);
       setEntries([]);
       setRecipients([]);
@@ -204,37 +239,53 @@ export function WorkoutBundlePlanner({ customWorkouts, onClose }: Props) {
             <InputField label="Start date" placeholder="YYYY-MM-DD" value={startDate} onChangeText={setStartDate} maxLength={10} />
             <View className="flex-row flex-wrap">
               {Array.from({ length: weeks }, (_, index) => (
-                <GoalChip key={index} label={`Week ${index + 1}`} selected={index === week} onPress={() => setDayOffset(index * WEEK_LENGTH)} />
+                <GoalChip key={index} label={`Week ${index + 1}`} selected={index === week} onPress={() => setWeek(index)} />
               ))}
-              {weeks < 12 ? <GoalChip label="+ Week" selected={false} onPress={() => { setDayOffset(weeks * WEEK_LENGTH); setWeeks(weeks + 1); }} /> : null}
+              {weeks < MAX_WEEKS ? <GoalChip label="+ Week" selected={false} onPress={() => { setWeek(weeks); setWeeks(weeks + 1); }} /> : null}
+            </View>
+            <View className="mb-1 mt-2 flex-row items-center justify-between">
+              <Text className="text-sm font-semibold text-text">Days (choose one or more)</Text>
+              <Pressable onPress={() => setDays(days.length === WEEK_LENGTH ? [] : Array.from({ length: WEEK_LENGTH }, (_, day) => day))}>
+                <Text className="font-semibold text-primary">{days.length === WEEK_LENGTH ? "Clear" : "Whole week"}</Text>
+              </Pressable>
             </View>
             <View className="mb-2 flex-row flex-wrap">
-              {Array.from({ length: WEEK_LENGTH }, (_, index) => {
-                const offset = week * WEEK_LENGTH + index;
-                const label = isDate(startDate) ? dateAtOffset(startDate, offset).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }) : `Day ${index + 1}`;
-                const count = entries.filter((entry) => entry.dayOffset === offset).length;
-                return <GoalChip key={offset} label={count ? `${label} (${count})` : label} selected={offset === dayOffset} onPress={() => setDayOffset(offset)} />;
-              })}
+              {Array.from({ length: WEEK_LENGTH }, (_, day) => (
+                <GoalChip key={day} label={dayLabel(week * WEEK_LENGTH + day)} selected={days.includes(day)} onPress={() =>
+                  setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day])
+                } />
+              ))}
             </View>
-            {entries.filter((entry) => entry.dayOffset === dayOffset).map((entry) => (
-              <View key={entryKey(entry)} className="mb-2 rounded-xl border border-border p-3">
-                <Text className="font-semibold text-text">{entry.title}</Text>
-                {entry.kind === "PLAN" ? <InputField label="Note (optional)" placeholder="Add a note for the client" value={entry.note ?? ""} maxLength={500} onChangeText={(note) =>
-                  setEntries((current) => current.map((item) => entryKey(item) === entryKey(entry) ? { ...item, note } : item))
-                } /> : null}
-                <Pressable onPress={() => setEntries((current) => current.filter((item) => entryKey(item) !== entryKey(entry)))}>
-                  <Text className="font-semibold text-primary">Remove</Text>
-                </Pressable>
-              </View>
-            ))}
             <InputField label="Find a workout" value={workoutSearch} onChangeText={setWorkoutSearch} placeholder="Search library or custom assignments" />
             {visibleChoices.map((choice) => (
-              <Pressable key={`${choice.kind}:${choice.workoutId}`} disabled={entries.length >= 84} onPress={() =>
-                setEntries((current) => [...current, { ...choice, dayOffset, timezoneOffset: 0 }])
-              } className="mb-1 rounded-xl border border-border p-3">
+              <Pressable key={`${choice.kind}:${choice.workoutId}`} accessibilityRole="button" onPress={() => addWorkout(choice)} className="mb-1 rounded-xl border border-border p-3">
                 <Text className="text-text">+ {choice.title}{choice.kind === "CUSTOM" ? " · Custom" : ""}</Text>
               </Pressable>
             ))}
+            {planMessage ? <Text accessibilityLiveRegion="polite" className="mt-2 text-sm text-orange-600">{planMessage}</Text> : null}
+          </View>
+          <View className="gap-2 rounded-3xl bg-white p-5">
+            <Text className="text-lg font-bold text-text">Week {week + 1} plan</Text>
+            {!weekEntries.length ? <Text className="text-sm text-muted">Choose days, then tap a workout above to add it.</Text> : null}
+            {weekEntries.map((entry) => (
+              <View key={entryKey(entry)} className="rounded-xl border border-border p-3">
+                <View className="flex-row items-center justify-between gap-3">
+                  <Text className="flex-1 font-semibold text-text"><Text className="text-primary">{dayLabel(entry.dayOffset)}</Text>  {entry.title}</Text>
+                  <Pressable onPress={() => setEntries((current) => current.filter((item) => entryKey(item) !== entryKey(entry)))}>
+                    <Text className="font-semibold text-muted">Remove</Text>
+                  </Pressable>
+                </View>
+                {entry.kind === "PLAN" ? <TextInput accessibilityLabel={`Note for ${entry.title}`} placeholder="Note for the client (optional)" placeholderTextColor="#94A3B8" value={entry.note ?? ""} maxLength={500}
+                  className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-text" onChangeText={(note) =>
+                    setEntries((current) => current.map((item) => entryKey(item) === entryKey(entry) ? { ...item, note } : item))
+                  } /> : null}
+              </View>
+            ))}
+            {weekEntries.length && week + 1 < MAX_WEEKS ? (
+              <Pressable accessibilityRole="button" onPress={copyWeek} className="items-center rounded-xl bg-primary/10 p-3">
+                <Text className="font-semibold text-primary">Copy week {week + 1} to week {week + 2}</Text>
+              </Pressable>
+            ) : null}
           </View>
           <View className="rounded-3xl bg-white p-5">
             <InputField label="Find clients" value={clientSearch} onChangeText={setClientSearch} placeholder="Name, username or email" />
