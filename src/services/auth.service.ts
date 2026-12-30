@@ -232,6 +232,18 @@ export async function loginWithPassword(payload: { email: string; password: stri
   }
 }
 
+/** Checks the credentials and returns a short-lived token without saving a session on this device. */
+export async function requestAccessToken(payload: { email: string; password: string }): Promise<string> {
+  const response = await requestJson<JsonRecord>({
+    path: AUTH_ENDPOINTS.login,
+    method: "POST",
+    body: { email: payload.email.trim().toLowerCase(), password: payload.password }
+  });
+  const session = extractSession(response);
+  if (!session) throw new ApiError("We couldn't sign you in. Please try again.", 0);
+  return session.accessToken;
+}
+
 export type CurrentLegalDocuments = { version: string; title: string; body: string; policyUrl?: string | null; termsVersion: string; termsTitle: string; termsBody: string; effectiveAt?: string };
 
 export async function getCurrentPrivacyNotice(): Promise<CurrentLegalDocuments> {

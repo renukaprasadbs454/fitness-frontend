@@ -57,6 +57,8 @@ Steps sync from Android Health Connect; the browser and iOS cannot read it. The 
 
 - **Android APK:** `npx eas build --platform android --profile preview`. The `eas-build` GitHub Action in the monorepo does this on pushes touching `FRONTEND/`, using an `EXPO_TOKEN` repository secret.
 - **Expo account:** the project is linked to an EAS project via `extra.eas.projectId` and `owner` in `app.json`. Switching accounts means re-running `npx eas init` and re-creating the EAS env vars.
+- **Public web pages:** `/privacy-policy`, `/terms` and `/delete-account` open without signing in (`src/public/publicRoutes.ts`). Both stores ask for the privacy policy link, and Google Play also asks for the account deletion link.
+- **Icons:** `icon.png` (stores and iPhone, square with no transparency), `adaptive-icon.png` (Android, inside the safe zone) and `notification-icon.png` (Android status bar, white on transparent) are all in `assets/images/`.
 - **Web:** `vercel.json` runs `npx expo export -p web` and serves `dist`. Do not delete it, since Vercel depends on it.
 
 ## Project structure
