@@ -1,0 +1,30 @@
+{
+  "name": "fitnerve-website",
+  "version": "1.0.0",
+  "description": "FitNerve company website",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "check:launch": "node --experimental-strip-types scripts/check-launch.mts"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "gsap": "^3.15.1",
+    "lenis": "^1.3.32",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.9"
+  }
+}

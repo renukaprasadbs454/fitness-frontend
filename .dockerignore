@@ -7,4 +7,5 @@ ios
 .env.local
 npm-debug.log
 dist
+website
 
