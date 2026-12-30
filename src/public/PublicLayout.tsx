@@ -2,8 +2,8 @@ import type { ComponentType, ReactNode } from "react";
 import { Image, ScrollView, Text, View, useWindowDimensions, type TextProps } from "react-native";
 import { OFFICIAL_EMAIL, SUPPORT_EMAIL } from "@/constants/contact";
 
-// Shared chrome for the public (unauthenticated) web pages: "/", "/privacy-policy"
-// and "/terms". These pages only ever render on web (see App.tsx), outside the
+// Shared chrome for the public (unauthenticated) web pages: "/", "/privacy-policy",
+// "/terms" and "/delete-account". These pages only ever render on web (see App.tsx), outside the
 // NavigationContainer, so navigation between them is plain anchor links.
 
 export { OFFICIAL_EMAIL, SUPPORT_EMAIL };
@@ -11,7 +11,8 @@ export const APP_PATH = "/app";
 export const PUBLIC_LINKS = {
   home: "/",
   privacy: "/privacy-policy",
-  terms: "/terms"
+  terms: "/terms",
+  deleteAccount: "/delete-account"
 } as const;
 
 // Breakpoint mirrors the `tablet` screen in tailwind.config.js.
@@ -115,6 +116,10 @@ function Footer() {
           <Text className="mr-2 text-sm text-muted">|</Text>
           <WebLink href={PUBLIC_LINKS.terms} className="mr-2 text-sm font-semibold text-primary">
             Terms of Service
+          </WebLink>
+          <Text className="mr-2 text-sm text-muted">|</Text>
+          <WebLink href={PUBLIC_LINKS.deleteAccount} className="mr-2 text-sm font-semibold text-primary">
+            Delete account
           </WebLink>
           <Text className="mr-2 text-sm text-muted">|</Text>
           <WebLink href={`mailto:${SUPPORT_EMAIL}`} className="mr-4 text-sm font-semibold text-primary">

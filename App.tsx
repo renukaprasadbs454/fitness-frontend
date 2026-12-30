@@ -9,10 +9,17 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { SessionWatcher } from "./src/navigation/SessionWatcher";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
+import { getPublicWebPage } from "./src/public/publicRoutes";
 import { setupNotificationResponseListener } from "./src/services/pushRegistration";
 import type { MainTabParamList, RootStackParamList } from "./src/types/navigation";
 
 export default function App() {
+  // Web only: the public pages need no account and no navigator.
+  const PublicWebPage = getPublicWebPage();
+  return PublicWebPage ? <PublicWebPage /> : <FitNerveApp />;
+}
+
+function FitNerveApp() {
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
 
   useEffect(() => {

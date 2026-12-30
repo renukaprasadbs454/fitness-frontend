@@ -63,9 +63,18 @@ export type CoachCustomAssignment = AssignCustomWorkoutPayload & {
   exercises: NonNullable<AssignCustomWorkoutPayload["exercises"]>;
 };
 
-export async function getMyCoachAssignments(): Promise<{ customAssignments: CoachCustomAssignment[] }> {
-  const response = await authedRequest<ApiEnvelope<{ customAssignments: { items: CoachCustomAssignment[] } }>>({ path: "/workout-assignments/mine?limit=100" });
-  return { customAssignments: response.data.customAssignments.items };
+export type CoachPlanAssignment = {
+  id: string;
+  note: string | null;
+  scheduledAt: string | null;
+  createdAt: string;
+  plan: { id: string; title: string };
+  user: { id: string; fullName: string; email: string };
+};
+
+export async function getMyCoachAssignments(): Promise<{ customAssignments: CoachCustomAssignment[]; planAssignments: CoachPlanAssignment[] }> {
+  const response = await authedRequest<ApiEnvelope<{ customAssignments: { items: CoachCustomAssignment[] }; planAssignments: { items: CoachPlanAssignment[] } }>>({ path: "/workout-assignments/mine?limit=100" });
+  return { customAssignments: response.data.customAssignments.items, planAssignments: response.data.planAssignments.items };
 }
 
 export async function updateCoachCustomAssignment(id: string, payload: Partial<AssignCustomWorkoutPayload>) {

@@ -1,23 +1,21 @@
 import type { ComponentType } from "react";
 import { Platform } from "react-native";
-import { LandingPage } from "./LandingPage";
+import { DeleteAccountPage } from "./DeleteAccountPage";
 import { PrivacyPolicyPage } from "./PrivacyPolicyPage";
 import { TermsPage } from "./TermsPage";
 
 // Public, unauthenticated web pages served by the same bundle as the app.
-// Anything not listed here (including "/app") renders the normal FitNerve
-// application exactly as before. Native platforms never match — the lookup
+// Anything not listed here renders the normal FitNerve application, including
+// "/", which must keep loading this bundle: on web, expo-auth-session's Google
+// OAuth redirect URI resolves to the site origin, and the popup is completed by
+// `maybeCompleteAuthSession()` running at module load of
+// googleCalendar.service.ts. Native platforms never match, because the lookup
 // returns null before touching `window`.
-//
-// NOTE: "/" must stay in this bundle rather than becoming a static HTML file:
-// on web, expo-auth-session's Google OAuth redirect URI resolves to the site
-// origin, and the popup is completed by `maybeCompleteAuthSession()` running
-// at module load of googleCalendar.service.ts — which only happens because
-// this bundle is what loads at "/".
 const PUBLIC_WEB_PAGES: Record<string, ComponentType> = {
-  "/": LandingPage,
   "/privacy-policy": PrivacyPolicyPage,
-  "/terms": TermsPage
+  "/terms": TermsPage,
+  // Google Play requires a web link where people can delete their account.
+  "/delete-account": DeleteAccountPage
 };
 
 export function getPublicWebPage(): ComponentType | null {

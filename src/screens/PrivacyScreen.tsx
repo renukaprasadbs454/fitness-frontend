@@ -5,9 +5,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
 import { SectionHeader } from "@/components/SectionHeader";
+import { useAppStore } from "@/store/appStore";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { confirmAction, notify } from "@/utils/alerts";
-import { addPrivacyNominee, getMyPrivacyExport, getPrivacyDashboard, removePrivacyNominee, setPrivacyConsent, submitPrivacyGrievance, submitPrivacyRequest, type PrivacyDashboard } from "@/services/privacy.service";
+import { addPrivacyNominee, deleteMyAccount, getMyPrivacyExport, getPrivacyDashboard, removePrivacyNominee, setPrivacyConsent, submitPrivacyGrievance, submitPrivacyRequest, type PrivacyDashboard } from "@/services/privacy.service";
 import { disablePushNotificationsFromSettings, enablePushNotificationsFromSettings } from "@/services/pushRegistration";
 
 const initialState: PrivacyDashboard = { notice: null, purposes: [], currentConsents: {}, consentHistory: [], requests: [], grievances: [], nominees: [] };
@@ -15,6 +16,10 @@ const inputClass = "mb-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py
 const buttonClass = "rounded-2xl bg-blue-600 px-4 py-3";
 
 export function PrivacyScreen() {
+  const isClient = useAppStore((state) => state.authUser?.role === "USER");
+  const logout = useAppStore((state) => state.logout);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const [data, setData] = useState(initialState);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState("");
@@ -40,6 +45,19 @@ export function PrivacyScreen() {
     try { await action(); await refresh(); if (success) notify("Done", success); }
     catch (e) { setError(e instanceof Error ? e.message : "The change could not be saved. Please try again."); }
     finally { setBusy(""); }
+  };
+  const deleteAccount = async () => {
+    setBusy("deletion"); setDeleteError("");
+    try {
+      await deleteMyAccount(deletePassword);
+      notify("Account deleted", "Your FitNerve account has been deleted.");
+      await logout();
+    } catch (e) { setDeleteError(e instanceof Error ? e.message : "Your account could not be deleted. Please try again."); }
+    finally { setBusy(""); }
+  };
+  const confirmDeleteAccount = () => {
+    if (!deletePassword) { setDeleteError("Enter your password to delete your account."); return; }
+    confirmAction("Delete your account?", "This can't be undone. Your data, any remaining membership and any unused sessions will be lost.", () => void deleteAccount(), "Delete account");
   };
   const exportData = async (format: "JSON" | "CSV") => {
     setBusy("export"); setError("");
@@ -109,8 +127,15 @@ export function PrivacyScreen() {
 
         <SectionHeader title="Delete my account" />
         <View className="mb-4 rounded-[26px] bg-white p-5 shadow-soft shadow-slate-900/5">
-          <Text className="mb-3 text-sm leading-6 text-slate-600">Deletion is reviewed before execution so account ownership, legal retention needs, backups, and connected services can be handled safely. Submitting here does not immediately erase your account.</Text>
-          <Pressable onPress={() => confirmAction("Request account deletion?", "This submits a review request. Your account and data will not be erased until the request is verified and the deletion process is approved.", () => void run("deletion", () => submitPrivacyRequest({ type: "DELETION", subject: "Account deletion request", details: "I request review and deletion of my FitNerve account and personal data, subject to applicable legal retention requirements." }), "Submit request"))} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3"><Text className="text-center font-bold text-red-700">Request account deletion</Text></Pressable>
+          {isClient ? <>
+            <Text className="mb-3 text-sm leading-6 text-slate-600">This permanently deletes your profile, workouts, progress photos, messages and sessions straight away. Any remaining membership and unused sessions are lost. If you have paid through FitNerve, we keep the payment records without your personal details.</Text>
+            <TextInput accessibilityLabel="Password to delete your account" className={inputClass} placeholder="Enter your password" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={deletePassword} onChangeText={setDeletePassword} />
+            {deleteError ? <Text accessibilityRole="alert" className="mb-3 text-sm text-red-700">{deleteError}</Text> : null}
+            <Pressable accessibilityRole="button" disabled={Boolean(busy)} onPress={confirmDeleteAccount} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3"><Text className="text-center font-bold text-red-700">{busy === "deletion" ? "Deleting…" : "Delete my account"}</Text></Pressable>
+          </> : <>
+            <Text className="mb-3 text-sm leading-6 text-slate-600">Coach accounts are closed by the FitNerve team so your clients can be moved first. Submitting here does not immediately erase your account.</Text>
+            <Pressable onPress={() => confirmAction("Request account deletion?", "This submits a review request. Your account and data will not be erased until the request is verified and the deletion process is approved.", () => void run("deletion", () => submitPrivacyRequest({ type: "DELETION", subject: "Account deletion request", details: "I request review and deletion of my FitNerve account and personal data, subject to applicable legal retention requirements." }), "Submit request"))} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3"><Text className="text-center font-bold text-red-700">Request account deletion</Text></Pressable>
+          </>}
         </View>
 
         <SectionHeader title="Privacy grievance" />

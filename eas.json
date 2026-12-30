@@ -13,10 +13,22 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_RAZORPAY_IOS_MEMBERSHIP": "true",
+        "EXPO_PUBLIC_RAZORPAY_IOS_SESSION_PACK": "true",
+        "EXPO_PUBLIC_RAZORPAY_ANDROID_MEMBERSHIP": "true",
+        "EXPO_PUBLIC_RAZORPAY_ANDROID_SESSION_PACK": "true"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_RAZORPAY_IOS_MEMBERSHIP": "true",
+        "EXPO_PUBLIC_RAZORPAY_IOS_SESSION_PACK": "true",
+        "EXPO_PUBLIC_RAZORPAY_ANDROID_MEMBERSHIP": "true",
+        "EXPO_PUBLIC_RAZORPAY_ANDROID_SESSION_PACK": "true"
+      }
     }
   },
   "submit": {

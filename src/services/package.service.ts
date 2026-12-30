@@ -10,6 +10,8 @@ export type MembershipPackage = {
   description?: string | null;
   durationMonths: number;
   durationDays?: number | null;
+  /** 1:1 sessions included; null means no limit. */
+  sessionCount?: number | null;
   price: number;
   originalPrice: number;
   pricePerMonth: number;
@@ -17,6 +19,8 @@ export type MembershipPackage = {
   currency: string;
   features: string[];
   badge: string | null;
+  /** Hex color chosen by an admin. */
+  color?: string;
 };
 
 export async function getPackages(): Promise<MembershipPackage[]> {
@@ -26,11 +30,13 @@ export async function getPackages(): Promise<MembershipPackage[]> {
 
 export type MembershipStatus = {
   id: string;
-  package: { id: string; name: string; access?: { coachBooking?: boolean } };
+  package: { id: string; name: string; color?: string; access?: { coachBooking?: boolean } };
   status: "ACTIVE" | "EXPIRED" | "REVOKED" | "SCHEDULED";
   source: "TRIAL" | "PAYMENT";
   startsAt: string;
   endsAt: string;
+  /** 1:1 sessions the client can still book; null means no limit. */
+  sessionsLeft?: number | null;
 };
 
 export async function getMembership(): Promise<MembershipStatus | null> {
@@ -44,7 +50,12 @@ export function requiresMembership(error: unknown) {
 
 export function formatPrice(amount: number, currency = "INR") {
   const symbol = currency === "INR" ? "₹" : `${currency} `;
-  return `${symbol}${amount.toLocaleString("en-IN")}`;
+  const minimumFractionDigits = Number.isInteger(amount) ? 0 : 2;
+  return `${symbol}${amount.toLocaleString("en-IN", { minimumFractionDigits, maximumFractionDigits: 2 })}`;
+}
+
+export function formatSessions(count: number) {
+  return count === 1 ? "1 session" : `${count} sessions`;
 }
 
 export function formatDuration(months: number, days?: number | null) {
