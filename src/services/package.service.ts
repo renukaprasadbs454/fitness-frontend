@@ -10,6 +10,8 @@ export type MembershipPackage = {
   description?: string | null;
   durationMonths: number;
   durationDays?: number | null;
+  /** 1:1 sessions included; null means no limit. */
+  sessionCount?: number | null;
   price: number;
   originalPrice: number;
   pricePerMonth: number;
@@ -31,6 +33,8 @@ export type MembershipStatus = {
   source: "TRIAL" | "PAYMENT";
   startsAt: string;
   endsAt: string;
+  /** 1:1 sessions the client can still book; null means no limit. */
+  sessionsLeft?: number | null;
 };
 
 export async function getMembership(): Promise<MembershipStatus | null> {
@@ -45,6 +49,10 @@ export function requiresMembership(error: unknown) {
 export function formatPrice(amount: number, currency = "INR") {
   const symbol = currency === "INR" ? "₹" : `${currency} `;
   return `${symbol}${amount.toLocaleString("en-IN")}`;
+}
+
+export function formatSessions(count: number) {
+  return count === 1 ? "1 session" : `${count} sessions`;
 }
 
 export function formatDuration(months: number, days?: number | null) {

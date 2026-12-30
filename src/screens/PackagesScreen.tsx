@@ -8,7 +8,7 @@ import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
-import { formatDuration, formatPrice, getMembership, getPackages, type MembershipPackage, type MembershipStatus } from "@/services/package.service";
+import { formatDuration, formatPrice, formatSessions, getMembership, getPackages, type MembershipPackage, type MembershipStatus } from "@/services/package.service";
 import { getCommerceCatalog, supportsRazorpay, type CommerceCatalog } from "@/services/commerce.service";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -49,6 +49,7 @@ export function PackagesScreen() {
     }, [load])
   );
 
+  const sessionsLeft = membership?.status === "ACTIVE" ? membership.sessionsLeft : null;
   const selected = packages.find((p) => p.id === selectedId);
 
   return (
@@ -59,7 +60,7 @@ export function PackagesScreen() {
         {membership ? (
           <Text className="mb-5 text-sm leading-6 text-muted">
             {membership.status === "ACTIVE"
-              ? `${membership.package.name}${membership.source === "TRIAL" ? " trial" : ""} is active until ${new Date(membership.endsAt).toLocaleDateString()}.`
+              ? `${membership.package.name}${membership.source === "TRIAL" ? " trial" : ""} is active until ${new Date(membership.endsAt).toLocaleDateString()}.${sessionsLeft == null ? "" : ` ${formatSessions(sessionsLeft)} left.`}`
               : "Your membership has ended. Choose a plan to continue."}
           </Text>
         ) : null}
@@ -88,7 +89,9 @@ export function PackagesScreen() {
 
         {membership?.status === "ACTIVE" ? (
           <View className="mb-5 gap-3 rounded-[24px] bg-white p-5">
-            {membership.package.access?.coachBooking !== false ? (
+            {sessionsLeft === 0 ? (
+              <Text className="text-sm text-muted">You have booked all the sessions in your plan. Renew your plan or buy extra sessions to book more.</Text>
+            ) : membership.package.access?.coachBooking !== false ? (
               <PrimaryButton title="Book a coaching session" onPress={() => navigation.navigate("Booking", { coachId, bookingKind: "STANDARD" })} />
             ) : null}
             {(commerce?.sessionCredits ?? 0) > 0 ? (
@@ -145,7 +148,7 @@ function PackageCard({ pkg, selected, onPress }: CardProps) {
       <View className="flex-row items-start justify-between">
         <View className="flex-1 pr-3">
           <Text className="text-xl font-bold text-text">{pkg.name}</Text>
-          <Text className="mt-1 text-xs text-muted">{`${formatDuration(pkg.durationMonths, pkg.durationDays)}${pkg.tagline ? ` · ${pkg.tagline}` : ""}`}</Text>
+          <Text className="mt-1 text-xs text-muted">{`${formatDuration(pkg.durationMonths, pkg.durationDays)}${pkg.sessionCount ? ` · ${formatSessions(pkg.sessionCount)}` : ""}${pkg.tagline ? ` · ${pkg.tagline}` : ""}`}</Text>
         </View>
         <MaterialCommunityIcons
           name={selected ? "check-circle" : "checkbox-blank-circle-outline"}
