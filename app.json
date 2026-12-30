@@ -5,7 +5,7 @@
     "version": "1.1.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "icon": "./assets/images/Fitnerve.png",
+    "icon": "./assets/images/icon.png",
     "scheme": [
       "fitnerve",
       "com.fitnerve.app"
@@ -18,12 +18,15 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.fitnerve.app"
+      "bundleIdentifier": "com.fitnerve.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/Fitnerve.png",
-        "backgroundColor": "#0F172A"
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#192D36"
       },
       "package": "com.fitnerve.app",
       "googleServicesFile": "./google-services.json",
@@ -44,9 +47,17 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/Fitnerve.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#0F172A",
           "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FitNerve uses the photos you choose for your profile picture, progress photos, workouts and messages.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       "react-native-health-connect",
