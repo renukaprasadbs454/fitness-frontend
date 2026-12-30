@@ -19,6 +19,8 @@ export type MembershipPackage = {
   currency: string;
   features: string[];
   badge: string | null;
+  /** Hex color chosen by an admin. */
+  color?: string;
 };
 
 export async function getPackages(): Promise<MembershipPackage[]> {
@@ -28,7 +30,7 @@ export async function getPackages(): Promise<MembershipPackage[]> {
 
 export type MembershipStatus = {
   id: string;
-  package: { id: string; name: string; access?: { coachBooking?: boolean } };
+  package: { id: string; name: string; color?: string; access?: { coachBooking?: boolean } };
   status: "ACTIVE" | "EXPIRED" | "REVOKED" | "SCHEDULED";
   source: "TRIAL" | "PAYMENT";
   startsAt: string;

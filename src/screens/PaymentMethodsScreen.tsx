@@ -11,6 +11,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { formatDuration, formatPrice, formatSessions, getMembership, type MembershipStatus } from "@/services/package.service";
 import { getCheckout, getQuote, getRecentCheckouts, startCheckout, supportsRazorpay, type Checkout, type Quote } from "@/services/commerce.service";
 import type { RootStackParamList } from "@/types/navigation";
+import { planColors } from "@/utils/planColor";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -209,10 +210,11 @@ function ProductSummary({ item }: { item: PricedItem }) {
     item.durationMonths || item.durationDays ? formatDuration(item.durationMonths ?? 0, item.durationDays) : "",
     item.sessionCount ? formatSessions(item.sessionCount) : "Unlimited sessions"
   ].filter(Boolean).join(" · ");
+  const { background, text } = planColors(item.color);
   return (
-    <View>
-      <Text className="text-xl font-bold text-text">{item.name}</Text>
-      <Text className="mt-1 text-sm text-muted">{details}</Text>
+    <View className="rounded-2xl px-4 py-3" style={{ backgroundColor: background }}>
+      <Text className="text-xl font-bold" style={{ color: text }}>{item.name}</Text>
+      <Text className="mt-1 text-sm" style={{ color: text }}>{details}</Text>
     </View>
   );
 }

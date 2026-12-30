@@ -15,6 +15,7 @@ export type Quote = {
   /** 1:1 sessions in the plan; null means no limit. */
   sessionCount?: number | null;
   packSize?: PackSize;
+  color?: string;
   promoCode: string | null;
 };
 export type Checkout = Omit<Quote, "promoCode"> & {

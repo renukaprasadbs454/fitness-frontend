@@ -19,6 +19,7 @@ import { syncHealthConnectStepSummary } from "@/services/healthConnect.service";
 import { getAppointments, type Appointment } from "@/services/appointment.service";
 import { formatSessions, getMembership, type MembershipStatus } from "@/services/package.service";
 import { getUnreadNotificationCount } from "@/services/notification.service";
+import { planColors } from "@/utils/planColor";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 
 type Nav = CompositeNavigationProp<
@@ -299,6 +300,7 @@ function MemberDashboard({ navigation }: { navigation: Nav }) {
         onPress={() => navigation.navigate("Packages")}
         className="mt-4 flex-row items-center justify-between rounded-[26px] border border-primary/20 bg-white p-4 shadow-soft shadow-slate-900/5"
       >
+        {membership ? <View className="mr-3 h-10 w-2 rounded-full" style={{ backgroundColor: planColors(membership.package.color).background }} /> : null}
         <View className="flex-1 pr-3">
           <Text className="text-xs font-semibold uppercase tracking-[1.1px] text-primary">Membership</Text>
           <Text className="mt-1 text-base font-semibold text-text">{membershipSummary(membership)}</Text>

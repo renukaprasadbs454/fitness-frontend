@@ -7,6 +7,7 @@ import MaterialCommunityIcons from "@/components/Icon";
 import { BackButton } from "@/components/BackButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RootStackParamList } from "@/types/navigation";
+import { planColors } from "@/utils/planColor";
 import { WEB_CONTAINED_2XL } from "@/utils/responsive";
 import { formatDuration, formatPrice, formatSessions, getMembership, getPackages, type MembershipPackage, type MembershipStatus } from "@/services/package.service";
 import { getCommerceCatalog, supportsRazorpay, type CommerceCatalog } from "@/services/commerce.service";
@@ -136,54 +137,57 @@ export function PackagesScreen() {
 type CardProps = { pkg: MembershipPackage; selected: boolean; onPress: () => void };
 
 function PackageCard({ pkg, selected, onPress }: CardProps) {
+  const { background, text } = planColors(pkg.color);
   return (
     <Pressable
       onPress={onPress}
-      className={`mb-4 rounded-[28px] bg-white p-5 shadow-soft shadow-slate-900/5 ${selected ? "border-2 border-primary" : "border-2 border-transparent"}`}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      style={{ borderColor: selected ? background : "transparent" }}
+      className="mb-4 overflow-hidden rounded-[28px] border-2 bg-white shadow-soft shadow-slate-900/5"
     >
-      {pkg.badge ? (
-        <View className="absolute -top-3 right-5 rounded-full bg-primary px-3 py-1">
-          <Text className="text-[10px] font-bold uppercase tracking-[1px] text-white">{pkg.badge}</Text>
-        </View>
-      ) : null}
-
-      <View className="flex-row items-start justify-between">
+      <View className="flex-row items-start justify-between px-5 py-4" style={{ backgroundColor: background }}>
         <View className="flex-1 pr-3">
-          <Text className="text-xl font-bold text-text">{pkg.name}</Text>
-          <Text className="mt-1 text-xs text-muted">{`${formatDuration(pkg.durationMonths, pkg.durationDays)}${pkg.sessionCount ? ` · ${formatSessions(pkg.sessionCount)}` : ""}${pkg.tagline ? ` · ${pkg.tagline}` : ""}`}</Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-xl font-bold" style={{ color: text }}>{pkg.name}</Text>
+            {pkg.badge ? (
+              <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: text }}>
+                <Text className="text-[10px] font-bold uppercase tracking-[1px]" style={{ color: background }}>{pkg.badge}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text className="mt-1 text-xs" style={{ color: text }}>{`${formatDuration(pkg.durationMonths, pkg.durationDays)}${pkg.sessionCount ? ` · ${formatSessions(pkg.sessionCount)}` : ""}${pkg.tagline ? ` · ${pkg.tagline}` : ""}`}</Text>
         </View>
-        <MaterialCommunityIcons
-          name={selected ? "check-circle" : "checkbox-blank-circle-outline"}
-          size={24}
-          color={selected ? "#2563EB" : "#CBD5E1"}
-        />
+        <MaterialCommunityIcons name={selected ? "check-circle" : "checkbox-blank-circle-outline"} size={24} color={text} />
       </View>
 
-      <View className="mt-4 flex-row items-end">
-        <Text className="text-3xl font-bold text-text">{formatPrice(pkg.durationDays ? pkg.price : pkg.pricePerMonth, pkg.currency)}</Text>
-        {pkg.durationDays ? null : <Text className="mb-1 ml-1 text-sm text-muted">/ month</Text>}
-      </View>
+      <View className="px-5 pb-5">
+        <View className="mt-4 flex-row items-end">
+          <Text className="text-3xl font-bold text-text">{formatPrice(pkg.durationDays ? pkg.price : pkg.pricePerMonth, pkg.currency)}</Text>
+          {pkg.durationDays ? null : <Text className="mb-1 ml-1 text-sm text-muted">/ month</Text>}
+        </View>
 
-      <View className="mt-1 flex-row items-center">
-        {pkg.originalPrice > pkg.price ? (
-          <Text className="mr-2 text-sm text-slate-400 line-through">{formatPrice(pkg.originalPrice, pkg.currency)}</Text>
-        ) : null}
-        {pkg.durationDays || pkg.durationMonths === 1 ? null : <Text className="mr-2 text-sm font-semibold text-slate-700">{`${formatPrice(pkg.price, pkg.currency)} total`}</Text>}
-        {pkg.discountPercent > 0 ? (
-          <View className="rounded-full bg-emerald-50 px-2 py-0.5">
-            <Text className="text-xs font-bold text-emerald-600">{`${pkg.discountPercent}% OFF`}</Text>
-          </View>
-        ) : null}
-      </View>
-      {pkg.description ? <Text className="mt-3 text-sm leading-5 text-slate-700">{pkg.description}</Text> : null}
+        <View className="mt-1 flex-row items-center">
+          {pkg.originalPrice > pkg.price ? (
+            <Text className="mr-2 text-sm text-slate-400 line-through">{formatPrice(pkg.originalPrice, pkg.currency)}</Text>
+          ) : null}
+          {pkg.durationDays || pkg.durationMonths === 1 ? null : <Text className="mr-2 text-sm font-semibold text-slate-700">{`${formatPrice(pkg.price, pkg.currency)} total`}</Text>}
+          {pkg.discountPercent > 0 ? (
+            <View className="rounded-full bg-emerald-50 px-2 py-0.5">
+              <Text className="text-xs font-bold text-emerald-600">{`${pkg.discountPercent}% OFF`}</Text>
+            </View>
+          ) : null}
+        </View>
+        {pkg.description ? <Text className="mt-3 text-sm leading-5 text-slate-700">{pkg.description}</Text> : null}
 
-      <View className="mt-4 border-t border-slate-100 pt-3">
-        {pkg.features.map((feature) => (
-          <View key={feature} className="mb-1.5 flex-row items-center">
-            <MaterialCommunityIcons name="check-circle-outline" size={16} color="#22C55E" />
-            <Text className="ml-2 flex-1 text-sm text-slate-600">{feature}</Text>
-          </View>
-        ))}
+        <View className="mt-4 border-t border-slate-100 pt-3">
+          {pkg.features.map((feature) => (
+            <View key={feature} className="mb-1.5 flex-row items-center">
+              <MaterialCommunityIcons name="check-circle-outline" size={16} color="#22C55E" />
+              <Text className="ml-2 flex-1 text-sm text-slate-600">{feature}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     </Pressable>
   );
